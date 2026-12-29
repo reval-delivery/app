@@ -1,0 +1,1229 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<script src="auth-guard.js" data-roles="admin,accountant"></script>
+<script src="sb-auth-fetch.js"></script>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>المالية — شركة ريفال</title>
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;800;900&display=swap" rel="stylesheet">
+<link href="https://cdn.jsdelivr.net/npm/@tabler/icons-webfont@2.44.0/tabler-icons.min.css" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<style>
+  :root{
+    --navy:#0f3a52;--navy2:#1c5878;--gold:#c29449;
+    --green:#15803d;--green-bg:#dcfce7;--red:#b91c1c;--red-bg:#fee2e2;
+    --amber:#b45309;--amber-bg:#fef3c7;--blue:#1d4ed8;--blue-bg:#dbeafe;
+    --purple:#6d28d9;--purple-bg:#ede9fe;
+    --ink:#111827;--muted:#6b7280;--border:#e5e7eb;--light:#f3f4f6;--bg:#f8fafc;
+  }
+  *{box-sizing:border-box}
+  body{margin:0;background:var(--bg);color:var(--ink);font-family:'Cairo',system-ui,Arial,sans-serif;font-size:14px}
+  .topbar{background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;padding:14px 20px;
+    display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;border-bottom:3px solid var(--gold)}
+  .brand{display:flex;align-items:center;gap:12px}
+  .brand-logo{width:44px;height:44px;border-radius:12px;background:rgba(255,255,255,.14);
+    display:flex;align-items:center;justify-content:center;font-size:22px}
+  .topbar h1{margin:0;font-size:18px;font-weight:900}
+  .topbar .sub{font-size:11px;opacity:.8;margin-top:2px}
+  .btn{border:none;border-radius:9px;padding:9px 16px;font-family:inherit;font-weight:800;font-size:13px;
+    cursor:pointer;display:inline-flex;align-items:center;gap:6px}
+  .btn-gold{background:var(--gold);color:#fff}.btn-gold:hover{filter:brightness(1.08)}
+  .btn-ghost{background:rgba(255,255,255,.15);color:#fff;border:1px solid rgba(255,255,255,.3)}
+  .btn-out{background:#fff;color:var(--navy);border:1px solid var(--border)}
+  .btn-red{background:var(--red);color:#fff}
+  .cloud{font-size:11px;display:flex;align-items:center;gap:6px;font-weight:700}
+  .dot{width:9px;height:9px;border-radius:50%;background:#94a3b8}
+  .tabs{display:flex;gap:4px;padding:10px 20px 0;background:#fff;border-bottom:1px solid var(--border);
+    overflow-x:auto;position:sticky;top:0;z-index:100}
+  .tab{padding:10px 16px;border:none;background:transparent;border-bottom:3px solid transparent;cursor:pointer;
+    font-family:inherit;font-weight:800;font-size:13px;color:var(--muted);white-space:nowrap;display:flex;gap:6px;align-items:center}
+  .tab.on{color:var(--navy);border-bottom-color:var(--gold)}
+  .wrap{max-width:1180px;margin:0 auto;padding:18px 20px 60px}
+  .view{display:none}.view.on{display:block}
+  .card{background:#fff;border:1px solid var(--border);border-radius:14px;margin-bottom:16px;overflow:hidden}
+  .card-h{background:var(--light);padding:12px 16px;font-weight:900;font-size:14px;color:var(--navy);
+    display:flex;align-items:center;gap:8px;border-bottom:1px solid var(--border)}
+  .card-h .push{margin-inline-start:auto;font-weight:700;font-size:11.5px;color:var(--muted)}
+  .card-b{padding:16px}
+  .kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:10px;margin-bottom:16px}
+  .kpi{background:#fff;border:1px solid var(--border);border-inline-start:4px solid var(--c,var(--navy));
+    border-radius:12px;padding:11px 14px}
+  .kpi-l{font-size:11px;color:var(--muted);font-weight:700;margin-bottom:4px}
+  .kpi-v{font-size:20px;font-weight:900;color:var(--navy);line-height:1.15}
+  .kpi-s{font-size:10.5px;color:var(--muted);margin-top:3px;font-weight:700}
+  .kpi.neg .kpi-v{color:var(--red)}
+  .toolbar{display:flex;gap:9px;align-items:center;flex-wrap:wrap;background:#fff;border:1px solid var(--border);
+    border-radius:12px;padding:11px 14px;margin-bottom:16px}
+  .toolbar label{font-size:12px;font-weight:800;color:var(--navy)}
+  .push{margin-inline-start:auto}
+  select,input[type=text],input[type=number],input[type=date],input[type=month],textarea{
+    font-family:inherit;font-size:13px;padding:7px 10px;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:var(--ink)}
+  input[type=number]{text-align:end}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th{background:var(--navy);color:#fff;padding:9px 11px;text-align:start;font-weight:800;font-size:12px}
+  td{padding:8px 11px;border-bottom:1px solid var(--border)}
+  tbody tr:hover td{background:#fafbfc}
+  .empty{text-align:center;color:var(--muted);padding:26px;font-weight:700}
+
+  /* P&L statement */
+  .pl{width:100%;border-collapse:collapse;font-size:13.5px}
+  .pl td{padding:9px 14px;border-bottom:1px solid var(--border);vertical-align:middle}
+  .pl .lbl{font-weight:700}
+  .pl .num{text-align:end;font-weight:800;font-variant-numeric:tabular-nums;white-space:nowrap;width:150px}
+  .pl .pct{text-align:end;color:var(--muted);font-size:11.5px;font-weight:700;width:90px;white-space:nowrap}
+  .pl .sub td{background:#fbfcfd;color:var(--muted);font-weight:600;font-size:12.5px}
+  .pl .sub .lbl{padding-inline-start:34px}
+  .pl .total td{background:var(--light);font-weight:900;font-size:14.5px;color:var(--navy);border-top:2px solid var(--navy)}
+  .pl .grand td{background:linear-gradient(135deg,var(--navy),var(--navy2));color:#fff;font-weight:900;font-size:16px}
+  .pl .grand .pct{color:#fde68a}
+  .pl .neg .num{color:var(--red)}
+  .pl .head td{background:var(--navy);color:#fff;font-weight:900;font-size:12.5px;padding:7px 14px}
+  .why{display:inline-block;width:16px;height:16px;line-height:16px;text-align:center;border-radius:50%;
+    background:var(--blue-bg);color:var(--blue);font-size:10px;font-weight:900;cursor:help;margin-inline-start:6px}
+  .note{font-size:11.5px;color:var(--muted);padding:10px 14px;background:#fbfcfd;border-top:1px solid var(--border);line-height:1.7}
+
+  .alertbar{display:flex;gap:11px;align-items:flex-start;padding:12px 15px;border-radius:11px;margin-bottom:11px;
+    font-size:13px;font-weight:800;border:1px solid;line-height:1.65}
+  .alertbar i{font-size:19px;line-height:1;flex-shrink:0}
+  .alertbar.r{background:var(--red-bg);border-color:#f3b8b8;color:#a11}
+  .alertbar.a{background:var(--amber-bg);border-color:#f0d090;color:#8a5a00}
+  .alertbar.g{background:var(--green-bg);border-color:#b7ddc2;color:#186b32}
+  .alertbar .s{font-weight:600;font-size:12px;opacity:.9;margin-top:3px}
+
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+  .fld{margin-bottom:12px}
+  .fld label{display:block;font-size:12px;font-weight:800;color:var(--navy);margin-bottom:5px}
+  .fld input,.fld select,.fld textarea{width:100%}
+  .fld .hint{font-size:10.5px;color:var(--muted);margin-top:3px;font-weight:600}
+  .sect{font-size:13px;font-weight:900;color:var(--navy);margin:18px 0 10px;padding-bottom:6px;
+    border-bottom:2px solid var(--gold)}
+  .sect:first-child{margin-top:0}
+  .auto{background:var(--blue-bg);border:1px solid #bcd;border-radius:9px;padding:9px 12px;font-size:11.5px;
+    color:var(--blue);font-weight:700;margin-bottom:12px;display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+
+  .st{display:inline-block;padding:3px 10px;border-radius:8px;font-size:10.5px;font-weight:900}
+  .st.g{background:var(--green-bg);color:var(--green)}.st.r{background:var(--red-bg);color:var(--red)}
+  .st.a{background:var(--amber-bg);color:var(--amber)}.st.b{background:var(--blue-bg);color:var(--blue)}
+
+  .gloss{border:1px solid var(--border);border-radius:11px;padding:13px 16px;margin-bottom:11px;background:#fff}
+  .gloss h4{margin:0 0 5px;font-size:14px;color:var(--navy)}
+  .gloss .en{font-size:11px;color:var(--muted);font-weight:700;margin-bottom:6px}
+  .gloss p{margin:0 0 6px;font-size:12.5px;line-height:1.8}
+  .gloss .ex{background:var(--light);border-radius:8px;padding:8px 11px;font-size:12px;font-weight:700;color:var(--navy)}
+
+  .toast{position:fixed;top:80px;left:50%;transform:translateX(-50%);background:var(--green);color:#fff;
+    padding:13px 24px;border-radius:11px;font-weight:900;z-index:5000;display:none;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+  .toast.on{display:block}.toast.err{background:var(--red)}
+
+  @media(max-width:820px){.grid2,.grid3{grid-template-columns:1fr}}
+  @media print{
+    @page{size:A4;margin:12mm}
+    body{background:#fff}
+    .topbar,.tabs,.toolbar,.no-print{display:none!important}
+    .wrap{padding:0;max-width:100%}
+    .view{display:none!important}.view.on{display:block!important}
+    .print-head{display:block!important;border-bottom:3px solid var(--navy);padding-bottom:9px;margin-bottom:12px}
+    .card{box-shadow:none;border:1px solid #ccc;break-inside:avoid}
+    .pl .grand td,.pl .head td,th,.st,.kpi{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+    tr{break-inside:avoid}
+  }
+  .print-head{display:none}
+  .print-head .co{font-size:19px;font-weight:900;color:var(--navy)}
+  .print-head .ti{font-size:15px;font-weight:800;margin-top:3px}
+  .print-head .dt{font-size:11px;color:#555;margin-top:3px}
+</style>
+
+<!-- ARK-WATERMARK : علامة ريفال المائية -->
+<style id="ark-watermark-style">
+body::after{
+  content:'';
+  position:fixed;
+  inset:0;
+  background-image:url('ark-watermark.png');
+  background-repeat:no-repeat;
+  background-position:center center;
+  background-size:min(38vw,420px) auto;
+  opacity:.05;
+  pointer-events:none;
+  user-select:none;
+  z-index:99990;
+}
+@media (max-width:760px){ body::after{ background-size:min(62vw,300px) auto; opacity:.04 } }
+@media print{ body::after{ display:none !important } }
+</style>
+</head>
+<body>
+
+<div class="topbar">
+  <div class="brand">
+    <div class="brand-logo">💰</div>
+    <div><h1>الوحدة المالية — شركة ريفال</h1>
+      <div class="sub">قائمة الدخل · التدفق النقدي · القروض · الإهلاك</div></div>
+  </div>
+  <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap">
+    <span class="cloud"><span class="dot" id="dot"></span><span id="cloudTxt">جارٍ الاتصال…</span></span>
+    <button class="btn btn-ghost" onclick="location.href='fly-control.html'"><i class="ti ti-arrow-back-up"></i> لوحة التحكم</button>
+    <button class="btn btn-gold" onclick="loadAll()"><i class="ti ti-refresh"></i> تحديث</button>
+  </div>
+</div>
+
+<div class="tabs">
+  <button class="tab on" data-v="pl"     onclick="go('pl')"><i class="ti ti-report-money"></i> قائمة الدخل</button>
+  <button class="tab"    data-v="entry"  onclick="go('entry')"><i class="ti ti-edit"></i> الإدخال الشهري</button>
+  <button class="tab"    data-v="loans"  onclick="go('loans')"><i class="ti ti-building-bank"></i> القروض</button>
+  <button class="tab"    data-v="assets" onclick="go('assets')"><i class="ti ti-car"></i> الأصول والإهلاك</button>
+  <button class="tab"    data-v="trend"  onclick="go('trend')"><i class="ti ti-chart-line"></i> المقارنة الشهرية</button>
+  <button class="tab"    data-v="gloss"  onclick="go('gloss')"><i class="ti ti-book"></i> شرح المصطلحات</button>
+</div>
+
+<div class="wrap">
+  <!-- ══════════ P&L ══════════ -->
+  <div class="view on" id="v-pl">
+    <div class="print-head">
+      <div class="co">شركة ريفال لتوصيل الطلبات الاستهلاكية — REVAL DELIVERY</div>
+      <div class="ti" id="prTitle"></div>
+      <div class="dt" id="prMeta"></div>
+    </div>
+    <div class="toolbar no-print">
+      <label>📅 الشهر:</label><select id="plMonth" onchange="renderPL()" style="font-weight:800;min-width:130px"></select>
+      <span id="plStatus"></span>
+      <button class="btn btn-out push" onclick="window.print()"><i class="ti ti-printer"></i> طباعة PDF</button>
+      <button class="btn btn-out" onclick="exportPL()"><i class="ti ti-file-spreadsheet"></i> تصدير Excel</button>
+    </div>
+    <div id="plAlerts"></div>
+    <div class="kpis" id="plKpis"></div>
+    <div class="card">
+      <div class="card-h"><i class="ti ti-report-money"></i> <span>قائمة الأرباح والخسائر</span>
+        <span class="push">كل الأرقام بالدينار الكويتي · العمود الأيسر = النسبة من الإيراد</span></div>
+      <table class="pl" id="plTable"></table>
+      <div class="note" id="plNote"></div>
+    </div>
+    <div class="grid2">
+      <div class="card">
+        <div class="card-h"><i class="ti ti-cash"></i> <span>التسوية النقدية</span></div>
+        <table class="pl" id="cashTable"></table>
+        <div class="note">الربح ليس نقداً. الإهلاك مصروف دفتري لا يخرج من الصندوق، وسداد أصل القرض نقد يخرج ولا يظهر كمصروف. هذا الجدول يوضح ما دخل وما خرج فعلياً.</div>
+      </div>
+      <div class="card">
+        <div class="card-h"><i class="ti ti-package"></i> <span>اقتصاديات الطلب الواحد</span></div>
+        <table class="pl" id="unitTable"></table>
+        <div class="note" id="beNote"></div>
+      </div>
+    </div>
+    <div class="card">
+      <div class="card-h"><i class="ti ti-building-bank"></i> <span>تفصيل أقساط هذا الشهر</span></div>
+      <div style="overflow-x:auto"><table id="loanMonthTable"></table></div>
+    </div>
+  </div>
+
+  <!-- ══════════ ENTRY ══════════ -->
+  <div class="view" id="v-entry">
+    <div class="toolbar">
+      <label>📅 الشهر:</label><select id="enMonth" onchange="loadEntry()" style="font-weight:800;min-width:130px"></select>
+      <button class="btn btn-out" onclick="newMonth()"><i class="ti ti-plus"></i> شهر جديد</button>
+      <button class="btn btn-gold push" onclick="saveEntry()"><i class="ti ti-device-floppy"></i> حفظ الشهر</button>
+    </div>
+    <div class="auto">
+      <i class="ti ti-wand"></i>
+      <span>لا تُدخل المصاريف يدوياً — اسحبها من مصادرها. <b>ARK</b> فيه المصروفات والإيرادات المُدخلة يدوياً، و<b>لوحة التحكم</b> فيها الوقود والصيانة والمخالفات المسجّلة من السائقين.</span>
+      <button class="btn btn-gold" style="padding:6px 14px" onclick="pullAll()"><i class="ti ti-download"></i> اسحب الكل</button>
+      <button class="btn btn-out" style="padding:5px 12px" onclick="pullAuto()"><i class="ti ti-cloud-download"></i> لوحة التحكم فقط</button>
+      <button class="btn btn-out" style="padding:5px 12px" onclick="pullArk()"><i class="ti ti-database"></i> ARK فقط</button>
+      <label class="btn btn-out" style="padding:5px 12px;cursor:pointer;margin:0">
+        <i class="ti ti-file-upload"></i> من ملف نسخة ARK
+        <input type="file" accept=".json" style="display:none" onchange="arkFromFile(this)"></label>
+      <span id="pullInfo" style="font-weight:800;width:100%"></span>
+    </div>
+    <div class="grid2">
+      <div class="card"><div class="card-h"><i class="ti ti-trending-up"></i> الإيرادات</div><div class="card-b">
+        <div class="fld"><label>طلبات (Talabat)</label><input type="number" step="0.001" id="f_rev_keeta"></div>
+        <div class="fld" style="display:none"><label>هومي (HOMY)</label><input type="number" step="0.001" id="f_rev_homy"></div>
+        <div class="fld" style="display:none"><label>كابوريا (Caboria)</label><input type="number" step="0.001" id="f_rev_caboria"></div>
+        <div class="fld"><label>إيرادات أخرى</label><input type="number" step="0.001" id="f_rev_other">
+          <div class="hint">أي شريك آخر أو دخل تشغيلي إضافي</div></div>
+      </div></div>
+      <div class="card"><div class="card-h"><i class="ti ti-truck-delivery"></i> التكاليف المباشرة</div><div class="card-b">
+        <div class="fld"><label>رواتب السائقين</label><input type="number" step="0.001" id="f_cost_salaries"></div>
+        <div class="fld"><label>الوقود</label><input type="number" step="0.001" id="f_cost_fuel">
+          <div class="hint">يُسحب تلقائياً من سجل الوقود</div></div>
+        <div class="fld"><label>الصيانة</label><input type="number" step="0.001" id="f_cost_maint">
+          <div class="hint">يُسحب تلقائياً من بلاغات الصيانة</div></div>
+        <div class="fld"><label>إقامات ورخص</label><input type="number" step="0.001" id="f_cost_residency"></div>
+        <div class="fld"><label>تأمين المركبات</label><input type="number" step="0.001" id="f_cost_insurance"></div>
+      </div></div>
+    </div>
+    <div class="grid2">
+      <div class="card"><div class="card-h"><i class="ti ti-building"></i> مصروفات إدارية وعمومية</div><div class="card-b">
+        <div class="fld"><label>إيجار مقر / سكن</label><input type="number" step="0.001" id="f_opex_rent"></div>
+        <div class="fld"><label>رواتب إدارية</label><input type="number" step="0.001" id="f_opex_admin"></div>
+        <div class="fld"><label>اتصالات وإنترنت</label><input type="number" step="0.001" id="f_opex_telecom"></div>
+        <div class="fld"><label>رسوم حكومية وتراخيص</label><input type="number" step="0.001" id="f_opex_gov"></div>
+        <div class="fld"><label>مخالفات مرورية</label><input type="number" step="0.001" id="f_opex_fines">
+          <div class="hint">يُسحب تلقائياً من سجل المخالفات</div></div>
+        <div class="fld"><label>أخرى</label><input type="number" step="0.001" id="f_opex_other"></div>
+      </div></div>
+      <div class="card"><div class="card-h"><i class="ti ti-adjustments"></i> بنود أخرى ومؤشرات</div><div class="card-b">
+        <div class="fld"><label>إيرادات أخرى (غير تشغيلية)</label><input type="number" step="0.001" id="f_other_income">
+          <div class="hint">استرداد مخالفات، خصومات سائقين، تعويضات</div></div>
+        <div class="fld"><label>زكاة / ضريبة</label><input type="number" step="0.001" id="f_zakat_tax"></div>
+        <div class="fld"><label>عدد الطلبات المفوترة</label><input type="number" step="1" id="f_orders_count">
+          <div class="hint">مهم: يجب أن يشمل طلبات كل الشركاء الذين أُدخل إيرادهم أعلاه</div></div>
+        <div class="fld"><label>عدد السائقين العاملين</label><input type="number" step="1" id="f_drivers_count"></div>
+        <div class="fld"><label>حالة الشهر</label><select id="f_status">
+          <option value="draft">مسودة — قابلة للتعديل</option>
+          <option value="closed">مُقفل — نهائي</option></select></div>
+        <div class="fld"><label>ملاحظات</label><textarea id="f_notes" rows="2"></textarea></div>
+      </div></div>
+    </div>
+  </div>
+
+  <!-- ══════════ LOANS ══════════ -->
+  <div class="view" id="v-loans">
+    <div class="alertbar a"><i class="ti ti-info-circle"></i><div>
+      <div>القسط الشهري ليس مصروفاً كاملاً</div>
+      <div class="s">كل قسط ينقسم إلى: <b>فائدة</b> (مصروف حقيقي ينزل من الأرباح) و<b>سداد أصل</b> (سحب من رصيد الدين — لا ينزل من الأرباح لكنه يخرج من الصندوق).
+      أدخل أصل التمويل وعدد الأقساط، والنظام يستخرج نسبة الفائدة ويفصل الجزئين شهراً بشهر.</div></div></div>
+    <div class="card"><div class="card-h"><i class="ti ti-building-bank"></i> القروض المسجّلة
+      <button class="btn btn-gold push" style="padding:5px 13px" onclick="editLoan()"><i class="ti ti-plus"></i> قرض جديد</button></div>
+      <div style="overflow-x:auto"><table id="loansTable"></table></div></div>
+    <div class="card" id="loanFormCard" style="display:none">
+      <div class="card-h"><i class="ti ti-edit"></i> <span id="loanFormTitle">قرض جديد</span></div>
+      <div class="card-b">
+        <div class="grid3">
+          <div class="fld"><label>الجهة الممولة *</label><input type="text" id="l_lender" placeholder="الجهة الممولة"></div>
+          <div class="fld"><label>الغرض</label><input type="text" id="l_purpose" placeholder="تمويل مركبات"></div>
+          <div class="fld"><label>نوع التمويل</label><select id="l_kind">
+            <option value="asset">تمويل أصل (سيارات/معدات)</option>
+            <option value="general">قرض عام / تشغيلي</option></select></div>
+        </div>
+        <div class="grid3">
+          <div class="fld"><label>أصل التمويل (د.ك) *</label><input type="number" step="0.001" id="l_principal">
+            <div class="hint">المبلغ الذي استلمته أو قيمة السيارات — قبل الفوائد</div></div>
+          <div class="fld"><label>القسط الشهري (د.ك) *</label><input type="number" step="0.001" id="l_installment"></div>
+          <div class="fld"><label>عدد الأقساط *</label><input type="number" step="1" id="l_months">
+            <div class="hint">مدة التمويل بالشهور حسب العقد</div></div>
+        </div>
+        <div class="grid3">
+          <div class="fld"><label>تاريخ أول قسط</label><input type="date" id="l_first">
+            <div class="hint">بدونه يوزّع النظام الفائدة بالمتوسط بدل الجدول الدقيق</div></div>
+          <div class="fld"><label>نشط؟</label><select id="l_active"><option value="1">نعم</option><option value="0">لا</option></select></div>
+          <div class="fld"><label>ملاحظات</label><input type="text" id="l_notes"></div>
+        </div>
+        <div id="loanPreview"></div>
+        <div style="display:flex;gap:9px;margin-top:12px">
+          <button class="btn btn-gold" onclick="saveLoan()"><i class="ti ti-device-floppy"></i> حفظ</button>
+          <button class="btn btn-out" onclick="calcPreview()"><i class="ti ti-calculator"></i> احسب قبل الحفظ</button>
+          <button class="btn btn-out" onclick="document.getElementById('loanFormCard').style.display='none'">إلغاء</button>
+        </div>
+      </div>
+    </div>
+    <div class="card" id="schedCard" style="display:none">
+      <div class="card-h"><i class="ti ti-list-numbers"></i> <span id="schedTitle">جدول السداد</span>
+        <button class="btn btn-out push" style="padding:4px 11px" onclick="exportSched()"><i class="ti ti-download"></i> تصدير</button></div>
+      <div style="overflow-x:auto;max-height:460px"><table id="schedTable"></table></div>
+    </div>
+  </div>
+
+  <!-- ══════════ ASSETS ══════════ -->
+  <div class="view" id="v-assets">
+    <div class="alertbar a"><i class="ti ti-info-circle"></i><div>
+      <div>الإهلاك: السيارة تفقد قيمتها كل شهر حتى لو ما دفعت شيئاً</div>
+      <div class="s">سيارة بـ4,000 د.ك تُستخدم 5 سنوات ثم تُباع بـ600: خسرت 3,400 د.ك على 60 شهراً = <b>57 د.ك شهرياً</b>.
+      هذا مصروف حقيقي يجب أن يظهر في قائمة الدخل، لكنه <b>لا يخرج من الصندوق</b>.</div></div></div>
+    <div class="card"><div class="card-h"><i class="ti ti-car"></i> الأصول الثابتة
+      <button class="btn btn-gold push" style="padding:5px 13px" onclick="editAsset()"><i class="ti ti-plus"></i> أصل جديد</button></div>
+      <div style="overflow-x:auto"><table id="assetsTable"></table></div></div>
+    <div class="card" id="assetFormCard" style="display:none">
+      <div class="card-h"><i class="ti ti-edit"></i> <span id="assetFormTitle">أصل جديد</span></div>
+      <div class="card-b">
+        <div class="grid3">
+          <div class="fld"><label>اسم الأصل *</label><input type="text" id="a_name" placeholder="أسطول المركبات"></div>
+          <div class="fld"><label>النوع</label><select id="a_category">
+            <option value="vehicles">مركبات</option><option value="equipment">معدات وأجهزة</option><option value="other">أخرى</option></select></div>
+          <div class="fld"><label>العدد *</label><input type="number" step="1" id="a_qty"></div>
+        </div>
+        <div class="grid3">
+          <div class="fld"><label>تكلفة الوحدة (د.ك) *</label><input type="number" step="0.001" id="a_unit"></div>
+          <div class="fld"><label>العمر الإنتاجي (سنوات)</label><input type="number" step="0.5" id="a_life" value="5">
+            <div class="hint">المتعارف عليه للمركبات التجارية 4–5 سنوات</div></div>
+          <div class="fld"><label>القيمة المتبقية %</label><input type="number" step="1" id="a_salvage" value="15">
+            <div class="hint">كم تتوقع تبيعها بعد انتهاء عمرها</div></div>
+        </div>
+        <div class="grid3">
+          <div class="fld"><label>تاريخ بدء التشغيل</label><input type="date" id="a_service"></div>
+          <div class="fld"><label>نشط؟</label><select id="a_active"><option value="1">نعم</option><option value="0">لا</option></select></div>
+          <div class="fld"><label>ملاحظات</label><input type="text" id="a_notes"></div>
+        </div>
+        <div id="assetPreview"></div>
+        <div style="display:flex;gap:9px;margin-top:12px">
+          <button class="btn btn-gold" onclick="saveAsset()"><i class="ti ti-device-floppy"></i> حفظ</button>
+          <button class="btn btn-out" onclick="assetPrev()"><i class="ti ti-calculator"></i> احسب الإهلاك</button>
+          <button class="btn btn-out" onclick="document.getElementById('assetFormCard').style.display='none'">إلغاء</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ══════════ TREND ══════════ -->
+  <div class="view" id="v-trend">
+    <div class="toolbar no-print">
+      <label>عدد الأشهر:</label><select id="trN" onchange="renderTrend()">
+        <option value="3">3</option><option value="6" selected>6</option><option value="12">12</option><option value="99">الكل</option></select>
+      <button class="btn btn-out push" onclick="window.print()"><i class="ti ti-printer"></i> طباعة</button>
+      <button class="btn btn-out" onclick="exportTrend()"><i class="ti ti-file-spreadsheet"></i> تصدير Excel</button>
+    </div>
+    <div class="card"><div class="card-h"><i class="ti ti-chart-line"></i> المقارنة الشهرية</div>
+      <div style="overflow-x:auto"><table id="trendTable"></table></div>
+      <div class="note">الأشهر المُقفلة فقط تُعتمد للمقارنة الرسمية. الأشهر المسودة معلّمة بـ«مسودة».</div></div>
+    <div class="card"><div class="card-h"><i class="ti ti-percentage"></i> اتجاه الهوامش</div>
+      <div style="overflow-x:auto"><table id="marginTable"></table></div></div>
+  </div>
+
+  <!-- ══════════ GLOSSARY ══════════ -->
+  <div class="view" id="v-gloss">
+    <div class="alertbar g"><i class="ti ti-book"></i><div>
+      <div>كل مصطلح مالي في هذا النظام مشروح هنا بلغة بسيطة</div>
+      <div class="s">اقرأها مرة واحدة وستفهم أي تقرير مالي يُعرض عليك بعد اليوم.</div></div></div>
+    <div id="glossBody"></div>
+  </div>
+
+</div>
+<div class="toast" id="toast"></div>
+<script>
+const SUPA_URL='https://aeeiykivqbeicxlrsnnq.supabase.co';
+const SUPA_KEY='sb_publishable_0ogppN7LBniLi4PUt8gKfg_VcBB5FPi';
+let sb=null, MONTHS=[], LOANS=[], ASSETS=[], FUEL=[], MAINT=[], VIO=[], _view='pl', _editLoan=null, _editAsset=null;
+
+/* ═══════════ helpers ═══════════ */
+function num(v){const x=parseFloat(v);return isNaN(x)?0:x;}
+function kd(v,d){return (v===null||v===undefined||isNaN(v))?'—':Number(v).toLocaleString('en-US',{minimumFractionDigits:d===undefined?3:d,maximumFractionDigits:d===undefined?3:d});}
+function pctS(v){return (v===null||v===undefined||isNaN(v))?'':v.toFixed(1)+'%';}
+function esc(s){return String(s==null?'':s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));}
+function toast(m,e){const x=document.getElementById('toast');x.textContent=m;x.className='toast on'+(e?' err':'');setTimeout(()=>x.classList.remove('on'),3200);}
+function setCloud(s,t){const d=document.getElementById('dot');d.style.background={connecting:'#94a3b8',connected:'#22c55e',error:'#ef4444'}[s];document.getElementById('cloudTxt').textContent=t;}
+function today(){return new Date().toISOString().slice(0,10);}
+function thisMonth(){return new Date().toISOString().slice(0,7);}
+function monthAr(m){if(!m)return'—';const N=['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
+  const p=m.split('-');return N[parseInt(p[1],10)-1]+' '+p[0];}
+function go(v){_view=v;document.querySelectorAll('.tab').forEach(t=>t.classList.toggle('on',t.dataset.v===v));
+  document.querySelectorAll('.view').forEach(x=>x.classList.remove('on'));
+  document.getElementById('v-'+v).classList.add('on');
+  ({pl:renderPL,entry:loadEntry,loans:renderLoans,assets:renderAssets,trend:renderTrend,gloss:renderGloss}[v]||(()=>{}))();}
+function uid(p){return p+'-'+Date.now().toString(36)+Math.random().toString(36).slice(2,6);}
+function toCSV(rows){if(!rows.length)return'';const h=Object.keys(rows[0]);const e=v=>'"'+String(v==null?'':v).replace(/"/g,'""')+'"';
+  return '﻿'+h.join(',')+'\n'+rows.map(r=>h.map(k=>e(r[k])).join(',')).join('\n');}
+function download(n,c){const b=new Blob([c],{type:'text/csv;charset=utf-8'});const a=document.createElement('a');
+  a.href=URL.createObjectURL(b);a.download=n;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1500);}
+
+/* ═══════════ FINANCE ENGINE ═══════════ */
+function solveRate(P,A,n){
+  if(!(P>0)||!(A>0)||!(n>0))return null;
+  if(A*n<=P)return 0;
+  const f=r=>(r===0?P/n:P*r/(1-Math.pow(1+r,-n)))-A;
+  let lo=0,hi=1;
+  for(let i=0;i<200;i++){const mid=(lo+hi)/2;if(f(mid)>0)hi=mid;else lo=mid;}
+  return (lo+hi)/2;
+}
+function amortSchedule(loan){
+  const P=num(loan.principal),A=num(loan.installment),n=parseInt(loan.months_total,10)||0;
+  if(!(P>0)||!(A>0)||!(n>0))return{rate:null,rows:[],totalInterest:0};
+  const r=solveRate(P,A,n);const rows=[];let bal=P,ti=0;
+  for(let i=1;i<=n;i++){
+    const interest=bal*r;let principal=A-interest;
+    if(i===n||principal>bal)principal=bal;
+    rows.push({i:i,open:bal,pay:principal+interest,interest:interest,principal:principal,close:bal-principal});
+    ti+=interest;bal-=principal;if(bal<0.0005)bal=0;
+  }
+  return{rate:r,rows:rows,totalInterest:ti};
+}
+function monthsBetween(a,b){const A=a.split('-').map(Number),B=b.split('-').map(Number);return (B[0]-A[0])*12+(B[1]-A[1]);}
+function loanPeriod(loan,month){
+  const S=amortSchedule(loan);
+  if(!S.rows.length)return null;
+  if(!loan.first_payment){const n=S.rows.length;
+    return{idx:null,interest:S.totalInterest/n,principal:num(loan.principal)/n,pay:num(loan.installment),approx:true,rate:S.rate};}
+  const idx=monthsBetween(String(loan.first_payment).slice(0,7),month)+1;
+  if(idx<1||idx>S.rows.length)return{idx:idx,interest:0,principal:0,pay:0,outside:true,rate:S.rate};
+  const r=S.rows[idx-1];
+  return{idx:idx,interest:r.interest,principal:r.principal,pay:r.pay,open:r.open,close:r.close,approx:false,rate:S.rate};
+}
+function assetMonthlyDep(a){
+  const qty=parseInt(a.qty,10)||0,cost=num(a.unit_cost),life=num(a.life_years),salv=num(a.salvage_pct)/100;
+  if(!(qty>0)||!(cost>0)||!(life>0))return 0;
+  return qty*cost*(1-salv)/(life*12);
+}
+function totalMonthlyDep(month){
+  return ASSETS.filter(a=>a.active!==false).reduce((s,a)=>{
+    if(a.in_service&&month&&String(a.in_service).slice(0,7)>month)return s;
+    return s+assetMonthlyDep(a);},0);
+}
+function buildPL(m){
+  m=m||{};const month=m.month;
+  const revenue=num(m.rev_keeta)+num(m.rev_homy)+num(m.rev_caboria)+num(m.rev_other);
+  const direct={salaries:num(m.cost_salaries),fuel:num(m.cost_fuel),maint:num(m.cost_maint),
+                residency:num(m.cost_residency),insurance:num(m.cost_insurance)};
+  const cogs=direct.salaries+direct.fuel+direct.maint+direct.residency+direct.insurance;
+  const grossProfit=revenue-cogs;
+  const op={rent:num(m.opex_rent),admin:num(m.opex_admin),telecom:num(m.opex_telecom),
+            gov:num(m.opex_gov),fines:num(m.opex_fines),other:num(m.opex_other)};
+  const opex=op.rent+op.admin+op.telecom+op.gov+op.fines+op.other;
+  const otherIncome=num(m.other_income);
+  const ebitda=grossProfit-opex+otherIncome;
+  const dep=totalMonthlyDep(month);
+  const ebit=ebitda-dep;
+  let interest=0,principal=0,debtService=0;const loanRows=[];
+  LOANS.filter(l=>l.active!==false).forEach(l=>{
+    const p=loanPeriod(l,month);if(!p)return;
+    interest+=p.interest;principal+=p.principal;debtService+=(p.pay||0);
+    loanRows.push(Object.assign({loan:l},p));});
+  const ebt=ebit-interest;
+  const tax=num(m.zakat_tax);
+  const net=ebt-tax;
+  const orders=parseInt(m.orders_count,10)||0,drivers=parseInt(m.drivers_count,10)||0;
+  const pct=v=>revenue>0?v/revenue*100:null, per=v=>orders>0?v/orders:null;
+  const fixedCosts=opex+dep+interest+direct.salaries+direct.residency+direct.insurance;
+  const varPerOrder=orders>0?(direct.fuel+direct.maint)/orders:null;
+  const revPerOrder=orders>0?revenue/orders:null;
+  const contribution=(revPerOrder!==null&&varPerOrder!==null)?revPerOrder-varPerOrder:null;
+  const breakEvenOrders=(contribution&&contribution>0)?Math.ceil(fixedCosts/contribution):null;
+  return{month,revenue,direct,cogs,grossProfit,op,opex,otherIncome,ebitda,dep,ebit,
+    interest,principal,debtService,loanRows,ebt,tax,net,
+    operatingCash:ebitda,freeCash:ebitda-interest-principal,orders,drivers,
+    margins:{gross:pct(grossProfit),ebitda:pct(ebitda),ebit:pct(ebit),net:pct(net)},
+    unit:{revPerOrder,costPerOrder:per(cogs+opex),ebitdaPerOrder:per(ebitda),netPerOrder:per(net),
+          revPerDriver:drivers>0?revenue/drivers:null,ordersPerDriver:drivers>0?orders/drivers:null},
+    breakEvenOrders,contribution,dscr:debtService>0?ebitda/debtService:null};
+}
+
+/* ═══════════ DATA ═══════════ */
+async function loadAll(){
+  setCloud('connecting','جارٍ التحميل…');
+  try{
+    const [fm,fl,fa,fu,mt,vi]=await Promise.all([
+      sb.from('finance_months').select('*').order('month',{ascending:false}),
+      sb.from('finance_loans').select('*'),
+      sb.from('finance_assets').select('*'),
+      sb.from('fuel_logs').select('log_date,amount_kd').limit(3000),
+      sb.from('maintenance_reports').select('report_date,cost').limit(2000),
+      sb.from('driver_violations').select('vio_date,amount').limit(2000),
+    ]);
+    if(fm.error) throw new Error('finance_months: '+fm.error.message);
+    MONTHS=fm.data||[];LOANS=fl.data||[];ASSETS=fa.data||[];
+    FUEL=fu.data||[];MAINT=mt.data||[];VIO=vi.data||[];
+    setCloud('connected','متصل · '+MONTHS.length+' شهر');
+    fillMonths();go(_view);
+  }catch(e){
+    setCloud('error','خطأ في الاتصال');
+    toast('لم تُنشأ الجداول المالية بعد — شغّل ملف المالية_setup.sql في Supabase أولاً',true);
+    console.error(e);
+  }
+}
+function mAdd(m,k){const p=m.split('-').map(Number);const d=new Date(p[0],p[1]-1+k,1);
+  return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');}
+/* every month from the earliest record (or 12 months back) to December of next year */
+function monthRange(){
+  const have=MONTHS.map(m=>m.month).sort();
+  const now=thisMonth();
+  let start=mAdd(now,-12);
+  if(have.length&&have[0]<start)start=have[0];
+  let end=now.slice(0,4)+'-12';
+  if(have.length&&have[have.length-1]>end)end=have[have.length-1];
+  if(end<mAdd(now,3))end=mAdd(now,3);
+  const out=[];let c=start;
+  while(c<=end){out.push(c);c=mAdd(c,1);}
+  return out.reverse();                    // newest first
+}
+function hasData(m){
+  const r=MONTHS.find(x=>x.month===m); if(!r)return false;
+  return ['rev_keeta','rev_homy','rev_caboria','rev_other','cost_salaries','cost_fuel','cost_maint',
+          'cost_residency','cost_insurance','opex_rent','opex_admin','opex_telecom','opex_gov',
+          'opex_fines','opex_other','orders_count'].some(k=>num(r[k])!==0);
+}
+function fillMonths(){
+  const list=monthRange();
+  ['plMonth','enMonth'].forEach(id=>{
+    const s=document.getElementById(id),cur=s.value;
+    s.innerHTML=list.map(m=>{
+      const rec=MONTHS.find(x=>x.month===m);
+      const mark = hasData(m) ? (rec&&rec.status==='closed'?' ✓':' •') : ' — فارغ';
+      return '<option value="'+m+'">'+monthAr(m)+mark+'</option>';}).join('');
+    if(cur&&list.indexOf(cur)>=0) s.value=cur;
+    else{ const filled=list.filter(hasData); s.value=filled.length?filled[0]:thisMonth(); }
+  });
+}
+function getMonth(m){return MONTHS.find(x=>x.month===m)||{month:m};}
+
+/* ═══════════ P&L VIEW ═══════════ */
+function row(lbl,val,pctv,cls,why){
+  const neg=val<0;
+  return '<tr class="'+(cls||'')+(neg?' neg':'')+'">'+
+    '<td class="lbl">'+lbl+(why?'<span class="why" title="'+esc(why)+'">؟</span>':'')+'</td>'+
+    '<td class="num">'+(val<0?'('+kd(Math.abs(val))+')':kd(val))+'</td>'+
+    '<td class="pct">'+(pctv===null||pctv===undefined?'':pctS(pctv))+'</td></tr>';
+}
+function renderPL(){
+  const mo=document.getElementById('plMonth').value;
+  const m=getMonth(mo), R=buildPL(m);
+  const p=v=>R.revenue>0?v/R.revenue*100:null;
+
+  if(!hasData(mo)){
+    document.getElementById('plStatus').innerHTML='<span class="st">فارغ</span>';
+    document.getElementById('prTitle').textContent='قائمة الأرباح والخسائر — '+monthAr(mo);
+    document.getElementById('prMeta').textContent='';
+    document.getElementById('plAlerts').innerHTML=
+      '<div class="alertbar a"><i class="ti ti-file-off"></i><div>'+
+      '<div>شهر '+monthAr(mo)+' لم تُدخل بياناته بعد</div>'+
+      '<div class="s">افتح تبويب «الإدخال الشهري» واختر نفس الشهر، ثم اضغط «اسحب من النظام» ليجلب الوقود والصيانة والمخالفات تلقائياً، وأدخل الإيرادات والرواتب ثم احفظ.</div>'+
+      '</div></div>'+
+      '<div style="text-align:center;padding:6px 0 18px">'+
+      '<button class="btn btn-gold" onclick="document.getElementById(\'enMonth\').value=\''+mo+'\';go(\'entry\')">'+
+      '<i class="ti ti-edit"></i> أدخل بيانات '+monthAr(mo)+'</button></div>';
+    document.getElementById('plKpis').innerHTML='';
+    document.getElementById('plTable').innerHTML='';
+    document.getElementById('plNote').innerHTML='';
+    document.getElementById('cashTable').innerHTML='';
+    document.getElementById('unitTable').innerHTML='';
+    document.getElementById('beNote').innerHTML='';
+    document.getElementById('loanMonthTable').innerHTML='';
+    return;
+  }
+
+  document.getElementById('plStatus').innerHTML = m.status==='closed'
+    ? '<span class="st g">مُقفل</span>' : '<span class="st a">مسودة</span>';
+  document.getElementById('prTitle').textContent='قائمة الأرباح والخسائر — '+monthAr(mo);
+  document.getElementById('prMeta').textContent='جميع المبالغ بالدينار الكويتي · صدر في '+new Date().toLocaleString('ar-KW');
+
+  /* KPIs */
+  const K=[
+    {l:'إجمالي الإيرادات',v:kd(R.revenue,0),c:'var(--navy)',s:R.orders?kd(R.unit.revPerOrder)+' د.ك للطلب':''},
+    {l:'مجمل الربح',v:kd(R.grossProfit,0),c:'var(--blue)',s:pctS(R.margins.gross)+' من الإيراد',n:R.grossProfit<0},
+    {l:'EBITDA',v:kd(R.ebitda,0),c:'var(--purple)',s:'الربح التشغيلي النقدي · '+pctS(R.margins.ebitda),n:R.ebitda<0},
+    {l:'الربح الصافي',v:kd(R.net,0),c:R.net<0?'var(--red)':'var(--green)',s:pctS(R.margins.net)+' من الإيراد',n:R.net<0},
+    {l:'التدفق النقدي الحر',v:kd(R.freeCash,0),c:R.freeCash<0?'var(--red)':'var(--green)',s:'بعد سداد القسط كاملاً',n:R.freeCash<0},
+    {l:'تغطية القسط (DSCR)',v:R.dscr===null?'—':R.dscr.toFixed(2)+'×',c:(R.dscr!==null&&R.dscr<1)?'var(--red)':'var(--green)',
+     s:'EBITDA ÷ إجمالي الأقساط',n:R.dscr!==null&&R.dscr<1},
+  ];
+  document.getElementById('plKpis').innerHTML=K.map(k=>
+    '<div class="kpi'+(k.n?' neg':'')+'" style="--c:'+k.c+'"><div class="kpi-l">'+k.l+'</div>'+
+    '<div class="kpi-v">'+k.v+'</div>'+(k.s?'<div class="kpi-s">'+k.s+'</div>':'')+'</div>').join('');
+
+  /* alerts */
+  const A=[];
+  if(R.dscr!==null&&R.dscr<1) A.push(['r','ti-alert-triangle',
+    'الأرباح التشغيلية لا تكفي لسداد الأقساط',
+    'EBITDA '+kd(R.ebitda,0)+' د.ك مقابل أقساط '+kd(R.debtService,0)+' د.ك — العجز '+kd(R.debtService-R.ebitda,0)+' د.ك شهرياً يُموَّل من رأس المال أو من مصدر آخر.']);
+  if(R.freeCash<0) A.push(['r','ti-cash-off','التدفق النقدي الحر سالب',
+    'بعد سداد القسط يخرج من الصندوق '+kd(Math.abs(R.freeCash),0)+' د.ك أكثر مما يدخل هذا الشهر.']);
+  if(R.dep===0&&ASSETS.length===0) A.push(['a','ti-car',
+    'لم تُسجَّل الأصول الثابتة — الإهلاك = صفر',
+    'ما دامت السيارات غير مسجّلة، فالرقم المعروض كـ«ربح صافي» هو في الحقيقة EBITDA وليس ربحاً حقيقياً. سجّل الأسطول في تبويب «الأصول والإهلاك».']);
+  const badLoan=LOANS.filter(l=>l.active!==false&&(!(num(l.principal)>0)||!(parseInt(l.months_total,10)>0)));
+  if(badLoan.length) A.push(['a','ti-building-bank','بيانات القرض ناقصة',
+    'أدخل أصل التمويل وعدد الأقساط لـ «'+esc(badLoan[0].lender)+'» ليُفصل القسط إلى فائدة وأصل بدقة.']);
+  if(R.orders===0&&R.revenue>0) A.push(['a','ti-package','عدد الطلبات غير مُدخل',
+    'بدونه لا تُحتسب تكلفة الطلب ولا نقطة التعادل.']);
+  if(!A.length&&R.revenue>0) A.push(['g','ti-circle-check','البيانات مكتملة وقائمة الدخل جاهزة','']);
+  document.getElementById('plAlerts').innerHTML=A.map(a=>
+    '<div class="alertbar '+a[0]+'"><i class="ti '+a[1]+'"></i><div><div>'+a[2]+'</div>'+
+    (a[3]?'<div class="s">'+a[3]+'</div>':'')+'</div></div>').join('');
+
+  /* statement */
+  let H='<tr class="head"><td>البند</td><td class="num">د.ك</td><td class="pct">% من الإيراد</td></tr>';
+  H+='<tr class="head"><td colspan="3">أولاً: الإيرادات</td></tr>';
+  if(num(m.rev_keeta))   H+=row('طلبات (Talabat)',num(m.rev_keeta),p(num(m.rev_keeta)),'sub');
+  if(num(m.rev_homy))    H+=row('هومي (HOMY)',num(m.rev_homy),p(num(m.rev_homy)),'sub');
+  if(num(m.rev_caboria)) H+=row('كابوريا (Caboria)',num(m.rev_caboria),p(num(m.rev_caboria)),'sub');
+  if(num(m.rev_other))   H+=row('إيرادات أخرى',num(m.rev_other),p(num(m.rev_other)),'sub');
+  H+=row('إجمالي الإيرادات',R.revenue,100,'total');
+
+  H+='<tr class="head"><td colspan="3">ثانياً: التكاليف المباشرة (تكلفة تنفيذ الطلبات)</td></tr>';
+  H+=row('رواتب السائقين',-R.direct.salaries,p(R.direct.salaries),'sub');
+  H+=row('الوقود',-R.direct.fuel,p(R.direct.fuel),'sub');
+  H+=row('الصيانة',-R.direct.maint,p(R.direct.maint),'sub');
+  H+=row('إقامات ورخص',-R.direct.residency,p(R.direct.residency),'sub');
+  if(R.direct.insurance) H+=row('تأمين المركبات',-R.direct.insurance,p(R.direct.insurance),'sub');
+  H+=row('إجمالي التكاليف المباشرة',-R.cogs,p(R.cogs),'total');
+  H+=row('مجمل الربح',R.grossProfit,R.margins.gross,'total',
+    'الإيراد ناقص تكلفة تنفيذ الخدمة. يقيس: هل التسعيرة نفسها مربحة قبل مصاريف الإدارة؟');
+
+  H+='<tr class="head"><td colspan="3">ثالثاً: المصروفات الإدارية والعمومية</td></tr>';
+  const opL=[['إيجار مقر / سكن',R.op.rent],['رواتب إدارية',R.op.admin],['اتصالات وإنترنت',R.op.telecom],
+             ['رسوم حكومية وتراخيص',R.op.gov],['مخالفات مرورية',R.op.fines],['أخرى',R.op.other]];
+  opL.forEach(x=>{if(x[1])H+=row(x[0],-x[1],p(x[1]),'sub');});
+  H+=row('إجمالي المصروفات الإدارية',-R.opex,p(R.opex),'total');
+  if(R.otherIncome) H+=row('إيرادات أخرى (غير تشغيلية)',R.otherIncome,p(R.otherIncome),'sub');
+
+  H+=row('EBITDA — الربح التشغيلي قبل الإهلاك والفوائد',R.ebitda,R.margins.ebitda,'grand',
+    'الأرباح قبل الفوائد والضرائب والإهلاك. أقرب مقياس للنقد الذي يولّده التشغيل نفسه، ويُستخدم لقياس قدرتك على سداد الأقساط.');
+
+  H+='<tr class="head"><td colspan="3">رابعاً: البنود غير النقدية والتمويلية</td></tr>';
+  H+=row('الإهلاك (استهلاك قيمة الأصول)',-R.dep,p(R.dep),'sub',
+    'انخفاض قيمة السيارات والمعدات مع الاستخدام. مصروف حقيقي في الدفاتر لكنه لا يخرج من الصندوق.');
+  H+=row('الربح التشغيلي (EBIT)',R.ebit,R.margins.ebit,'total',
+    'الربح بعد خصم الإهلاك وقبل الفوائد. يقيس ربحية التشغيل بعد احتساب استهلاك الأصول.');
+  H+=row('فوائد التمويل',-R.interest,p(R.interest),'sub',
+    'الجزء من القسط الذي يذهب للجهة الممولة كتكلفة اقتراض. هذا وحده مصروف — أما سداد الأصل فليس مصروفاً.');
+  H+=row('الربح قبل الزكاة/الضريبة (EBT)',R.ebt,p(R.ebt),'total');
+  if(R.tax) H+=row('زكاة / ضريبة',-R.tax,p(R.tax),'sub');
+  H+=row('صافي الربح',R.net,R.margins.net,'grand',
+    'ما تبقّى فعلياً للشركة بعد كل التكاليف والفوائد والإهلاك.');
+  document.getElementById('plTable').innerHTML=H;
+
+  const notes=[];
+  if(R.dep===0) notes.push('⚠️ الإهلاك = صفر لأن الأصول لم تُسجَّل. مع أسطول مملوك، هذا يعني أن «صافي الربح» أعلاه مبالغ فيه.');
+  if(R.interest===0&&R.debtService>0) notes.push('⚠️ الفائدة = صفر لأن بيانات القرض ناقصة، والقسط كله عُومل كسداد أصل.');
+  notes.push('سداد أصل القرض هذا الشهر ('+kd(R.principal,0)+' د.ك) لا يظهر في قائمة الدخل لأنه ليس مصروفاً — راجع «التسوية النقدية».');
+  document.getElementById('plNote').innerHTML=notes.join('<br>');
+
+  /* cash reconciliation */
+  let C='<tr class="head"><td>البند</td><td class="num">د.ك</td><td class="pct"></td></tr>';
+  C+=row('EBITDA (نقد التشغيل)',R.ebitda,null,'total');
+  C+='<tr class="sub"><td class="lbl">الإهلاك غير مطروح هنا — لأنه لا يخرج من الصندوق</td><td class="num">—</td><td class="pct"></td></tr>';
+  C+=row('− فوائد التمويل',-R.interest,null,'sub');
+  C+=row('− سداد أصل القرض',-R.principal,null,'sub');
+  C+=row('= التدفق النقدي الحر',R.freeCash,null,'grand');
+  C+=row('إجمالي القسط المدفوع',R.debtService,null,'sub');
+  document.getElementById('cashTable').innerHTML=C;
+
+  /* unit economics */
+  let U='<tr class="head"><td>المؤشر</td><td class="num">القيمة</td><td class="pct"></td></tr>';
+  const U2=[['إيراد الطلب الواحد',R.unit.revPerOrder],['تكلفة الطلب الواحد',R.unit.costPerOrder],
+            ['EBITDA للطلب الواحد',R.unit.ebitdaPerOrder],['صافي الربح للطلب',R.unit.netPerOrder],
+            ['هامش المساهمة للطلب',R.contribution],['إيراد السائق الواحد',R.unit.revPerDriver],
+            ['طلبات السائق الواحد',R.unit.ordersPerDriver]];
+  U2.forEach(x=>{ if(x[1]===null||x[1]===undefined)return;
+    U+='<tr'+(x[1]<0?' class="neg"':'')+'><td class="lbl">'+x[0]+'</td><td class="num">'+kd(x[1])+'</td><td class="pct"></td></tr>';});
+  document.getElementById('unitTable').innerHTML=U;
+  document.getElementById('beNote').innerHTML = R.breakEvenOrders
+    ? 'نقطة التعادل ≈ <b>'+R.breakEvenOrders.toLocaleString('en-US')+'</b> طلب شهرياً — وهو عدد الطلبات الذي تتساوى عنده الإيرادات مع كل التكاليف. الفعلي هذا الشهر: <b>'+R.orders.toLocaleString('en-US')+'</b> طلب.'+
+      (R.orders<R.breakEvenOrders?' <span style="color:var(--red);font-weight:900">أنت تحت نقطة التعادل بـ'+(R.breakEvenOrders-R.orders).toLocaleString('en-US')+' طلب.</span>':' <span style="color:var(--green);font-weight:900">أنت فوق نقطة التعادل ✅</span>')
+    : 'أدخل عدد الطلبات لحساب نقطة التعادل.';
+
+  /* loan detail */
+  if(!R.loanRows.length){
+    document.getElementById('loanMonthTable').innerHTML='<tbody><tr><td class="empty">لا توجد قروض مسجّلة</td></tr></tbody>';
+  }else{
+    document.getElementById('loanMonthTable').innerHTML=
+      '<thead><tr><th>الجهة</th><th>رقم القسط</th><th>القسط</th><th>منه فائدة</th><th>منه سداد أصل</th><th>الرصيد قبل</th><th>الرصيد بعد</th><th>الفائدة السنوية</th></tr></thead><tbody>'+
+      R.loanRows.map(x=>'<tr><td><b>'+esc(x.loan.lender)+'</b></td>'+
+        '<td>'+(x.outside?'<span class="st">خارج المدة</span>':(x.approx?'<span class="st a">تقديري</span>':x.idx+' / '+x.loan.months_total))+'</td>'+
+        '<td>'+kd(x.pay)+'</td><td style="color:var(--red);font-weight:800">'+kd(x.interest)+'</td>'+
+        '<td style="color:var(--blue);font-weight:800">'+kd(x.principal)+'</td>'+
+        '<td>'+(x.open!==null&&x.open!==undefined?kd(x.open,0):'—')+'</td>'+
+        '<td>'+(x.close!==null&&x.close!==undefined?kd(x.close,0):'—')+'</td>'+
+        '<td>'+(x.rate?((x.rate*12*100).toFixed(2)+'%'):'—')+'</td></tr>').join('')+'</tbody>';
+  }
+}
+function exportPL(){
+  const mo=document.getElementById('plMonth').value,m=getMonth(mo),R=buildPL(m);
+  const L=[['إجمالي الإيرادات',R.revenue],['طلبات',num(m.rev_keeta)],['هومي',num(m.rev_homy)],['كابوريا',num(m.rev_caboria)],
+    ['إيرادات أخرى',num(m.rev_other)],['رواتب السائقين',-R.direct.salaries],['الوقود',-R.direct.fuel],
+    ['الصيانة',-R.direct.maint],['إقامات ورخص',-R.direct.residency],['تأمين',-R.direct.insurance],
+    ['إجمالي التكاليف المباشرة',-R.cogs],['مجمل الربح',R.grossProfit],
+    ['إيجار',-R.op.rent],['رواتب إدارية',-R.op.admin],['اتصالات',-R.op.telecom],['رسوم حكومية',-R.op.gov],
+    ['مخالفات',-R.op.fines],['أخرى',-R.op.other],['إجمالي المصروفات الإدارية',-R.opex],
+    ['إيرادات أخرى غير تشغيلية',R.otherIncome],['EBITDA',R.ebitda],['الإهلاك',-R.dep],['EBIT',R.ebit],
+    ['فوائد التمويل',-R.interest],['EBT',R.ebt],['زكاة/ضريبة',-R.tax],['صافي الربح',R.net],
+    ['—',''],['سداد أصل القرض',-R.principal],['إجمالي القسط',R.debtService],['التدفق النقدي الحر',R.freeCash],
+    ['—',''],['عدد الطلبات',R.orders],['عدد السائقين',R.drivers],['نقطة التعادل (طلب)',R.breakEvenOrders||'']];
+  download('P&L_'+mo+'.csv',toCSV(L.map(x=>({'البند':x[0],'د.ك':typeof x[1]==='number'?x[1].toFixed(3):x[1]}))));
+  toast('✅ تم التصدير');
+}
+
+/* ═══════════ ENTRY ═══════════ */
+const F_FIELDS=['rev_keeta','rev_homy','rev_caboria','rev_other','cost_salaries','cost_fuel','cost_maint',
+ 'cost_residency','cost_insurance','opex_rent','opex_admin','opex_telecom','opex_gov','opex_fines','opex_other',
+ 'other_income','zakat_tax','orders_count','drivers_count'];
+function loadEntry(){
+  const mo=document.getElementById('enMonth').value, m=getMonth(mo);
+  const pi=document.getElementById('pullInfo');
+  if(!hasData(mo)) { if(pi) pi.innerHTML='<span style="color:var(--amber)">شهر جديد — ابدأ بالسحب التلقائي</span>'; }
+  F_FIELDS.forEach(f=>{const el=document.getElementById('f_'+f); if(el) el.value=(m[f]===null||m[f]===undefined)?'':m[f];});
+  document.getElementById('f_status').value=m.status||'draft';
+  document.getElementById('f_notes').value=m.notes||'';
+  document.getElementById('pullInfo').textContent='';
+}
+function newMonth(){
+  const v=prompt('كل أشهر السنة موجودة في القائمة أصلاً.\nاستخدم هذا فقط لشهر خارج النطاق (YYYY-MM):', thisMonth());
+  if(!v) return;
+  if(!/^\d{4}-\d{2}$/.test(v)){ toast('صيغة غير صحيحة',true); return; }
+  if(MONTHS.some(x=>x.month===v)){ toast('هذا الشهر موجود',true); return; }
+  MONTHS.unshift({month:v,status:'draft'});
+  fillMonths();
+  document.getElementById('enMonth').value=v; loadEntry();
+  toast('أُنشئ '+monthAr(v)+' — عبّئ الأرقام ثم احفظ');
+}
+function pullAuto(silent){
+  const mo=document.getElementById('enMonth').value;
+  const inM=(d)=>String(d||'').slice(0,7)===mo;
+  const fuel=FUEL.filter(x=>inM(x.log_date)).reduce((s,x)=>s+num(x.amount_kd),0);
+  const maint=MAINT.filter(x=>inM(x.report_date)).reduce((s,x)=>s+num(x.cost),0);
+  const fines=VIO.filter(x=>inM(x.vio_date)).reduce((s,x)=>s+num(x.amount),0);
+  document.getElementById('f_cost_fuel').value=fuel.toFixed(3);
+  document.getElementById('f_cost_maint').value=maint.toFixed(3);
+  document.getElementById('f_opex_fines').value=fines.toFixed(3);
+  document.getElementById('pullInfo').innerHTML=
+    '<span style="color:var(--green)">✅ من لوحة التحكم: </span>وقود '+kd(fuel,0)+
+    ' · صيانة '+kd(maint,0)+' · مخالفات '+kd(fines,0)+' د.ك';
+  if(!silent) toast('تم السحب — راجع الأرقام ثم احفظ');
+}
+/* ═══════════ ARK BRIDGE ═══════════
+   ARK يحفظ مصروفاته وإيراداته في localStorage (sl_exp / sl_inc) ولا يرفعها لـ Supabase،
+   لكنه يرفع نسخة احتياطية كاملة إلى جدول system_backups كل 24 ساعة.
+   لذلك نجرب بالترتيب: localStorage → آخر نسخة احتياطية → ملف يرفعه المستخدم. */
+let ARK={exp:[],inc:[],src:null,when:null};
+
+/* ARK category → P&L field */
+const ARK_MAP={salaries:'cost_salaries',fuel:'cost_fuel',maintenance:'cost_maint',
+  residency:'cost_residency',insurance:'cost_insurance',rent:'opex_rent',
+  admin:'opex_admin',violations:'opex_fines',other:'opex_other'};
+/* عمود rev_keeta في قاعدة البيانات = إيراد طلبات عند ريفال */
+const ARK_SRC={talabat:'rev_keeta',keeta:'rev_keeta',homy:'rev_homy',caboria:'rev_caboria'};
+
+function arkParse(expRaw,incRaw){
+  const P=v=>{ try{ const x=typeof v==='string'?JSON.parse(v):v; return Array.isArray(x)?x:[]; }catch(e){ return []; } };
+  return {exp:P(expRaw),inc:P(incRaw)};
+}
+function arkFromLocal(){
+  try{
+    const e=localStorage.getItem('sl_exp'), i=localStorage.getItem('sl_inc');
+    if(!e&&!i) return null;
+    const d=arkParse(e,i);
+    if(!d.exp.length&&!d.inc.length) return null;
+    return Object.assign(d,{src:'المتصفح (نفس جهاز ARK)',when:null});
+  }catch(err){ return null; }
+}
+async function arkFromBackup(){
+  try{
+    const r=await sb.from('system_backups').select('filename,data,created_at')
+      .order('created_at',{ascending:false}).limit(1);
+    if(r.error||!r.data||!r.data.length) return null;
+    const row=r.data[0];
+    let payload=row.data;
+    if(typeof payload==='string'){ try{ payload=JSON.parse(payload); }catch(e){ return null; } }
+    if(!payload) return null;
+    const d=arkParse(payload['sl_exp'],payload['sl_inc']);
+    if(!d.exp.length&&!d.inc.length) return null;
+    return Object.assign(d,{src:'آخر نسخة احتياطية من ARK',when:row.created_at});
+  }catch(e){ return null; }
+}
+function arkFromFile(input){
+  const f=input.files&&input.files[0]; if(!f) return;
+  const rd=new FileReader();
+  rd.onload=()=>{
+    try{
+      const payload=JSON.parse(rd.result);
+      const d=arkParse(payload['sl_exp'],payload['sl_inc']);
+      if(!d.exp.length&&!d.inc.length){ toast('الملف لا يحتوي بيانات ARK (sl_exp / sl_inc)',true); return; }
+      ARK=Object.assign(d,{src:'ملف: '+f.name,when:null});
+      applyArk();
+    }catch(e){ toast('تعذّرت قراءة الملف — تأكد أنه ملف نسخة ARK بصيغة JSON',true); }
+  };
+  rd.readAsText(f);
+  input.value='';
+}
+async function arkLoad(){
+  let d=arkFromLocal();
+  if(!d) d=await arkFromBackup();
+  if(d) ARK=d;
+  return !!d;
+}
+function inMonth(dateStr,mo){ return String(dateStr||'').slice(0,7)===mo; }
+
+/* sum ARK data into the form for the selected month */
+function applyArk(){
+  const mo=document.getElementById('enMonth').value;
+  const ex=ARK.exp.filter(x=>inMonth(x.date,mo));
+  const inc=ARK.inc.filter(x=>inMonth(x.date,mo));
+  if(!ex.length&&!inc.length){
+    document.getElementById('pullInfo').innerHTML=
+      '<span style="color:var(--amber)">⚠️ لا توجد حركات في ARK لشهر '+monthAr(mo)+
+      '</span><span style="color:var(--muted);font-weight:600"> · المصدر: '+esc(ARK.src||'—')+'</span>';
+    return;
+  }
+  const tot={};
+  ex.forEach(x=>{const f=ARK_MAP[x.category]||'opex_other'; tot[f]=(tot[f]||0)+num(x.amount);});
+  let revOther=0;
+  inc.forEach(x=>{const f=ARK_SRC[String(x.source||'').toLowerCase()];
+    if(f) tot[f]=(tot[f]||0)+num(x.amount); else revOther+=num(x.amount);});
+  if(revOther) tot['rev_other']=(tot['rev_other']||0)+revOther;
+  Object.keys(tot).forEach(f=>{const el=document.getElementById('f_'+f); if(el) el.value=tot[f].toFixed(3);});
+  const names={cost_salaries:'رواتب',cost_fuel:'وقود',cost_maint:'صيانة',cost_residency:'إقامات',
+    cost_insurance:'تأمين',opex_rent:'إيجار',opex_admin:'إدارية',opex_fines:'مخالفات',opex_other:'أخرى',
+    rev_keeta:'طلبات',rev_homy:'هومي',rev_caboria:'كابوريا',rev_other:'إيراد آخر'};
+  document.getElementById('pullInfo').innerHTML=
+    '<span style="color:var(--green)">✅ من ARK: </span>'+
+    Object.keys(tot).map(f=>(names[f]||f)+' '+kd(tot[f],0)).join(' · ')+
+    '<span style="color:var(--muted);font-weight:600"> · المصدر: '+esc(ARK.src||'—')+
+    (ARK.when?' ('+new Date(ARK.when).toLocaleDateString('ar-KW')+')':'')+'</span>';
+  toast('تم السحب من ARK — راجع الأرقام ثم احفظ');
+}
+async function pullArk(){
+  document.getElementById('pullInfo').innerHTML='<span style="color:var(--muted)">جارٍ البحث عن بيانات ARK…</span>';
+  const ok=await arkLoad();
+  if(!ok){
+    document.getElementById('pullInfo').innerHTML=
+      '<span style="color:var(--red)">⚠️ لم أجد بيانات ARK.</span>'+
+      '<span style="font-weight:600"> افتح ARK على نفس المتصفح واضغط «نسخة احتياطية»، أو ارفع ملف النسخة من الزر المجاور.</span>';
+    return;
+  }
+  applyArk();
+}
+async function pullAll(){
+  pullAuto(true);
+  const before=document.getElementById('pullInfo').innerHTML;
+  const ok=await arkLoad();
+  if(ok){
+    const mo=document.getElementById('enMonth').value;
+    const ex=ARK.exp.filter(x=>inMonth(x.date,mo));
+    if(ex.length){
+      /* ARK values win for the categories it tracks, then re-add system fuel/maint on top? No —
+         ARK is the manual ledger, the dashboard is the operational log. Keep the larger of the two
+         per category so nothing is silently lost, and tell the user. */
+      const sys={cost_fuel:num(document.getElementById('f_cost_fuel').value),
+                 cost_maint:num(document.getElementById('f_cost_maint').value),
+                 opex_fines:num(document.getElementById('f_opex_fines').value)};
+      applyArk();
+      const conflicts=[];
+      Object.keys(sys).forEach(f=>{
+        const arkV=num(document.getElementById('f_'+f).value);
+        if(sys[f]>0&&arkV>0&&Math.abs(sys[f]-arkV)>0.5){
+          conflicts.push({f:f,sys:sys[f],ark:arkV});
+          document.getElementById('f_'+f).value=Math.max(sys[f],arkV).toFixed(3);
+        }else if(sys[f]>0&&arkV===0){ document.getElementById('f_'+f).value=sys[f].toFixed(3); }
+      });
+      if(conflicts.length){
+        const nm={cost_fuel:'الوقود',cost_maint:'الصيانة',opex_fines:'المخالفات'};
+        document.getElementById('pullInfo').innerHTML+=
+          '<br><span style="color:var(--amber)">⚠️ اختلاف بين المصدرين — أُخذ الأكبر، راجعه: </span>'+
+          conflicts.map(c=>nm[c.f]+' (ARK '+kd(c.ark,0)+' · لوحة التحكم '+kd(c.sys,0)+')').join(' · ');
+      }
+      return;
+    }
+  }
+  document.getElementById('pullInfo').innerHTML=before+
+    '<br><span style="color:var(--muted);font-weight:600">لم تُضف بيانات من ARK لهذا الشهر.</span>';
+}
+
+async function saveEntry(){
+  const mo=document.getElementById('enMonth').value;
+  const rec={month:mo,status:document.getElementById('f_status').value,
+             notes:document.getElementById('f_notes').value||null,updated_at:new Date().toISOString()};
+  F_FIELDS.forEach(f=>{const el=document.getElementById('f_'+f);
+    rec[f]= (el.value===''?0:(f.indexOf('count')>=0?parseInt(el.value,10)||0:num(el.value)));});
+  try{
+    const {error}=await sb.from('finance_months').upsert([rec],{onConflict:'month'});
+    if(error) throw error;
+    toast('💾 حُفظ '+monthAr(mo)); await loadAll();
+    document.getElementById('plMonth').value=mo;
+  }catch(e){ toast('خطأ: '+e.message,true); }
+}
+
+/* ═══════════ LOANS ═══════════ */
+function renderLoans(){
+  const T=document.getElementById('loansTable');
+  if(!LOANS.length){ T.innerHTML='<tbody><tr><td class="empty">لا توجد قروض — أضف قرض التمويل</td></tr></tbody>'; return; }
+  T.innerHTML='<thead><tr><th>الجهة</th><th>الغرض</th><th>أصل التمويل</th><th>القسط</th><th>المدة</th>'+
+    '<th>إجمالي المسدد</th><th>إجمالي الفوائد</th><th>الفائدة السنوية</th><th>الحالة</th><th>إجراء</th></tr></thead><tbody>'+
+    LOANS.map(l=>{const S=amortSchedule(l);
+      const ok=S.rows.length>0;
+      return '<tr><td><b>'+esc(l.lender)+'</b></td><td>'+esc(l.purpose||'—')+'</td>'+
+      '<td>'+(num(l.principal)?kd(l.principal,0):'<span class="st a">ناقص</span>')+'</td>'+
+      '<td><b>'+kd(l.installment,0)+'</b></td>'+
+      '<td>'+(parseInt(l.months_total,10)||'<span class="st a">ناقص</span>')+'</td>'+
+      '<td>'+(ok?kd(num(l.installment)*l.months_total,0):'—')+'</td>'+
+      '<td style="color:var(--red);font-weight:800">'+(ok?kd(S.totalInterest,0):'—')+'</td>'+
+      '<td>'+(ok&&S.rate!==null?(S.rate*12*100).toFixed(2)+'%':'—')+'</td>'+
+      '<td>'+(l.active===false?'<span class="st">موقوف</span>':'<span class="st g">نشط</span>')+'</td>'+
+      '<td style="white-space:nowrap">'+
+        '<button class="btn btn-out" style="padding:4px 10px" onclick="editLoan(\''+l.id+'\')">تعديل</button> '+
+        (ok?'<button class="btn btn-out" style="padding:4px 10px" onclick="showSched(\''+l.id+'\')">الجدول</button> ':'')+
+        '<button class="btn btn-red" style="padding:4px 10px" onclick="delLoan(\''+l.id+'\')">حذف</button></td></tr>';
+    }).join('')+'</tbody>';
+}
+function editLoan(id){
+  _editLoan=id||null;
+  const l=id?LOANS.find(x=>x.id===id):{};
+  document.getElementById('loanFormTitle').textContent=id?('تعديل: '+l.lender):'قرض جديد';
+  document.getElementById('l_lender').value=l.lender||'';
+  document.getElementById('l_purpose').value=l.purpose||'';
+  document.getElementById('l_kind').value=l.kind||'asset';
+  document.getElementById('l_principal').value=l.principal||'';
+  document.getElementById('l_installment').value=l.installment||'';
+  document.getElementById('l_months').value=l.months_total||'';
+  document.getElementById('l_first').value=l.first_payment?String(l.first_payment).slice(0,10):'';
+  document.getElementById('l_active').value=(l.active===false)?'0':'1';
+  document.getElementById('l_notes').value=l.notes||'';
+  document.getElementById('loanPreview').innerHTML='';
+  document.getElementById('loanFormCard').style.display='';
+  document.getElementById('loanFormCard').scrollIntoView({behavior:'smooth'});
+}
+function formLoan(){
+  return {lender:document.getElementById('l_lender').value.trim(),
+    purpose:document.getElementById('l_purpose').value.trim()||null,
+    kind:document.getElementById('l_kind').value,
+    principal:num(document.getElementById('l_principal').value),
+    installment:num(document.getElementById('l_installment').value),
+    months_total:parseInt(document.getElementById('l_months').value,10)||0,
+    first_payment:document.getElementById('l_first').value||null,
+    active:document.getElementById('l_active').value==='1',
+    notes:document.getElementById('l_notes').value||null};
+}
+function calcPreview(){
+  const l=formLoan(), S=amortSchedule(l);
+  const box=document.getElementById('loanPreview');
+  if(!S.rows.length){ box.innerHTML='<div class="alertbar a"><i class="ti ti-alert-circle"></i><div>أدخل أصل التمويل والقسط وعدد الأقساط أولاً</div></div>'; return; }
+  const total=num(l.installment)*l.months_total;
+  box.innerHTML='<div class="kpis" style="margin-top:14px">'+
+   [['أصل التمويل',kd(l.principal,0),'var(--navy)'],
+    ['إجمالي ما ستدفعه',kd(total,0),'var(--blue)'],
+    ['إجمالي الفوائد',kd(S.totalInterest,0),'var(--red)'],
+    ['نسبة الفائدة السنوية',(S.rate*12*100).toFixed(2)+'%','var(--amber)'],
+    ['فائدة أول قسط',kd(S.rows[0].interest),'var(--purple)'],
+    ['فائدة آخر قسط',kd(S.rows[S.rows.length-1].interest),'var(--green)']]
+   .map(k=>'<div class="kpi" style="--c:'+k[2]+'"><div class="kpi-l">'+k[0]+'</div><div class="kpi-v">'+k[1]+'</div></div>').join('')+
+   '</div><div class="alertbar g"><i class="ti ti-check"></i><div>الفائدة تنقص كل شهر والسداد من الأصل يزيد — هذا طبيعي في أي جدول سداد.</div></div>';
+}
+async function saveLoan(){
+  const l=formLoan();
+  if(!l.lender){ toast('اسم الجهة مطلوب',true); return; }
+  if(!(l.installment>0)){ toast('القسط الشهري مطلوب',true); return; }
+  l.id=_editLoan||uid('loan');
+  try{ const {error}=await sb.from('finance_loans').upsert([l],{onConflict:'id'});
+    if(error) throw error;
+    toast('💾 حُفظ القرض'); document.getElementById('loanFormCard').style.display='none'; await loadAll();
+  }catch(e){ toast('خطأ: '+e.message,true); }
+}
+async function delLoan(id){
+  const l=LOANS.find(x=>x.id===id);
+  if(!confirm('حذف قرض «'+(l?l.lender:id)+'» نهائياً؟')) return;
+  try{ const {data,error}=await sb.from('finance_loans').delete().eq('id',id).select('id');
+    if(error) throw error;
+    if(!data||!data.length) throw new Error('لم يُحذف — تحقق من الصلاحيات');
+    toast('🗑️ حُذف'); await loadAll();
+  }catch(e){ toast('خطأ: '+e.message,true); }
+}
+function showSched(id){
+  const l=LOANS.find(x=>x.id===id), S=amortSchedule(l);
+  document.getElementById('schedTitle').textContent='جدول السداد — '+l.lender+
+    ' · فائدة سنوية '+(S.rate*12*100).toFixed(2)+'%';
+  const start=l.first_payment?String(l.first_payment).slice(0,7):null;
+  const mAdd=(m,k)=>{if(!m)return'';const p=m.split('-').map(Number);const d=new Date(p[0],p[1]-1+k,1);
+    return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0');};
+  document.getElementById('schedTable').innerHTML=
+    '<thead><tr><th>#</th><th>الشهر</th><th>الرصيد قبل</th><th>القسط</th><th>فائدة</th><th>سداد أصل</th><th>الرصيد بعد</th></tr></thead><tbody>'+
+    S.rows.map(r=>'<tr><td>'+r.i+'</td><td>'+(start?mAdd(start,r.i-1):'—')+'</td><td>'+kd(r.open,0)+'</td>'+
+      '<td><b>'+kd(r.pay)+'</b></td><td style="color:var(--red)">'+kd(r.interest)+'</td>'+
+      '<td style="color:var(--blue)">'+kd(r.principal)+'</td><td>'+kd(r.close,0)+'</td></tr>').join('')+
+    '</tbody>';
+  document.getElementById('schedCard').style.display='';
+  document.getElementById('schedCard').scrollIntoView({behavior:'smooth'});
+  window._sched={l:l,S:S,start:start,mAdd:mAdd};
+}
+function exportSched(){
+  if(!window._sched){ return; }
+  const {l,S,start,mAdd}=window._sched;
+  download('amortization_'+l.lender+'.csv',toCSV(S.rows.map(r=>({
+    'القسط':r.i,'الشهر':start?mAdd(start,r.i-1):'','الرصيد قبل':r.open.toFixed(3),
+    'المدفوع':r.pay.toFixed(3),'فائدة':r.interest.toFixed(3),'سداد أصل':r.principal.toFixed(3),
+    'الرصيد بعد':r.close.toFixed(3)}))));
+  toast('✅ تم التصدير');
+}
+
+/* ═══════════ ASSETS ═══════════ */
+function renderAssets(){
+  const T=document.getElementById('assetsTable');
+  const CAT={vehicles:'مركبات',equipment:'معدات',other:'أخرى'};
+  if(!ASSETS.length){ T.innerHTML='<tbody><tr><td class="empty">لا توجد أصول — سجّل أسطول المركبات لتفعيل حساب الإهلاك</td></tr></tbody>'; return; }
+  const tot=totalMonthlyDep(thisMonth());
+  T.innerHTML='<thead><tr><th>الأصل</th><th>النوع</th><th>العدد</th><th>تكلفة الوحدة</th><th>الإجمالي</th>'+
+    '<th>العمر</th><th>قيمة متبقية</th><th>إهلاك شهري</th><th>إهلاك سنوي</th><th>إجراء</th></tr></thead><tbody>'+
+    ASSETS.map(a=>{const d=assetMonthlyDep(a);
+      return '<tr><td><b>'+esc(a.name)+'</b>'+(a.active===false?' <span class="st">موقوف</span>':'')+'</td>'+
+      '<td>'+(CAT[a.category]||a.category||'—')+'</td><td>'+(a.qty||0)+'</td>'+
+      '<td>'+(num(a.unit_cost)?kd(a.unit_cost,0):'<span class="st a">ناقص</span>')+'</td>'+
+      '<td>'+kd((parseInt(a.qty,10)||0)*num(a.unit_cost),0)+'</td>'+
+      '<td>'+(a.life_years||'—')+' سنة</td><td>'+(a.salvage_pct||0)+'%</td>'+
+      '<td style="color:var(--purple);font-weight:900">'+kd(d)+'</td><td>'+kd(d*12,0)+'</td>'+
+      '<td style="white-space:nowrap"><button class="btn btn-out" style="padding:4px 10px" onclick="editAsset(\''+a.id+'\')">تعديل</button> '+
+      '<button class="btn btn-red" style="padding:4px 10px" onclick="delAsset(\''+a.id+'\')">حذف</button></td></tr>';}).join('')+
+    '<tr style="background:var(--light);font-weight:900"><td colspan="7">إجمالي الإهلاك الشهري</td>'+
+    '<td style="color:var(--purple)">'+kd(tot)+'</td><td>'+kd(tot*12,0)+'</td><td></td></tr></tbody>';
+}
+function editAsset(id){
+  _editAsset=id||null;
+  const a=id?ASSETS.find(x=>x.id===id):{};
+  document.getElementById('assetFormTitle').textContent=id?('تعديل: '+a.name):'أصل جديد';
+  document.getElementById('a_name').value=a.name||'';
+  document.getElementById('a_category').value=a.category||'vehicles';
+  document.getElementById('a_qty').value=a.qty||'';
+  document.getElementById('a_unit').value=a.unit_cost||'';
+  document.getElementById('a_life').value=a.life_years||5;
+  document.getElementById('a_salvage').value=(a.salvage_pct===null||a.salvage_pct===undefined)?15:a.salvage_pct;
+  document.getElementById('a_service').value=a.in_service?String(a.in_service).slice(0,10):'';
+  document.getElementById('a_active').value=(a.active===false)?'0':'1';
+  document.getElementById('a_notes').value=a.notes||'';
+  document.getElementById('assetPreview').innerHTML='';
+  document.getElementById('assetFormCard').style.display='';
+  document.getElementById('assetFormCard').scrollIntoView({behavior:'smooth'});
+}
+function formAsset(){
+  return {name:document.getElementById('a_name').value.trim(),
+    category:document.getElementById('a_category').value,
+    qty:parseInt(document.getElementById('a_qty').value,10)||0,
+    unit_cost:num(document.getElementById('a_unit').value),
+    life_years:num(document.getElementById('a_life').value),
+    salvage_pct:num(document.getElementById('a_salvage').value),
+    in_service:document.getElementById('a_service').value||null,
+    active:document.getElementById('a_active').value==='1',
+    notes:document.getElementById('a_notes').value||null};
+}
+function assetPrev(){
+  const a=formAsset(), d=assetMonthlyDep(a);
+  const box=document.getElementById('assetPreview');
+  if(!d){ box.innerHTML='<div class="alertbar a"><i class="ti ti-alert-circle"></i><div>أدخل العدد وتكلفة الوحدة والعمر الإنتاجي</div></div>'; return; }
+  const totalCost=a.qty*a.unit_cost, salv=totalCost*a.salvage_pct/100;
+  box.innerHTML='<div class="kpis" style="margin-top:14px">'+
+   [['التكلفة الإجمالية',kd(totalCost,0),'var(--navy)'],
+    ['القيمة المتبقية بعد '+a.life_years+' سنوات',kd(salv,0),'var(--green)'],
+    ['المبلغ المُهلَك',kd(totalCost-salv,0),'var(--amber)'],
+    ['الإهلاك الشهري',kd(d),'var(--purple)'],
+    ['الإهلاك السنوي',kd(d*12,0),'var(--purple)']]
+   .map(k=>'<div class="kpi" style="--c:'+k[2]+'"><div class="kpi-l">'+k[0]+'</div><div class="kpi-v">'+k[1]+'</div></div>').join('')+'</div>';
+}
+async function saveAsset(){
+  const a=formAsset();
+  if(!a.name){ toast('اسم الأصل مطلوب',true); return; }
+  a.id=_editAsset||uid('asset');
+  try{ const {error}=await sb.from('finance_assets').upsert([a],{onConflict:'id'});
+    if(error) throw error;
+    toast('💾 حُفظ الأصل'); document.getElementById('assetFormCard').style.display='none'; await loadAll();
+  }catch(e){ toast('خطأ: '+e.message,true); }
+}
+async function delAsset(id){
+  const a=ASSETS.find(x=>x.id===id);
+  if(!confirm('حذف «'+(a?a.name:id)+'» نهائياً؟')) return;
+  try{ const {data,error}=await sb.from('finance_assets').delete().eq('id',id).select('id');
+    if(error) throw error;
+    if(!data||!data.length) throw new Error('لم يُحذف — تحقق من الصلاحيات');
+    toast('🗑️ حُذف'); await loadAll();
+  }catch(e){ toast('خطأ: '+e.message,true); }
+}
+
+/* ═══════════ TREND ═══════════ */
+function trendData(){
+  const n=parseInt(document.getElementById('trN').value,10)||6;
+  return MONTHS.filter(x=>hasData(x.month)).sort((a,b)=>a.month<b.month?1:-1).slice(0,n).reverse()
+    .map(m=>({m:m,R:buildPL(m)}));
+}
+function renderTrend(){
+  const D=trendData();
+  if(!D.length){ document.getElementById('trendTable').innerHTML='<tbody><tr><td class="empty">لا توجد بيانات</td></tr></tbody>';
+    document.getElementById('marginTable').innerHTML=''; return; }
+  const rows=[
+    ['الإيرادات',x=>x.R.revenue,0],['التكاليف المباشرة',x=>-x.R.cogs,0],['مجمل الربح',x=>x.R.grossProfit,0],
+    ['المصروفات الإدارية',x=>-x.R.opex,0],['EBITDA',x=>x.R.ebitda,0],['الإهلاك',x=>-x.R.dep,0],
+    ['EBIT',x=>x.R.ebit,0],['فوائد التمويل',x=>-x.R.interest,0],['صافي الربح',x=>x.R.net,0],
+    ['سداد أصل القرض',x=>-x.R.principal,0],['التدفق النقدي الحر',x=>x.R.freeCash,0],
+    ['عدد الطلبات',x=>x.R.orders,0],['عدد السائقين',x=>x.R.drivers,0],
+  ];
+  document.getElementById('trendTable').innerHTML=
+    '<thead><tr><th>البند</th>'+D.map(x=>'<th>'+monthAr(x.m.month)+
+      (x.m.status==='closed'?'':' <span style="font-weight:600;opacity:.75">مسودة</span>')+'</th>').join('')+
+      '<th>الاتجاه</th></tr></thead><tbody>'+
+    rows.map(r=>{
+      const vals=D.map(x=>r[1](x));
+      const first=vals[0],last=vals[vals.length-1];
+      let tr='—';
+      if(vals.length>1&&first!==0){ const ch=(last-first)/Math.abs(first)*100;
+        tr=(ch>=0?'▲ ':'▼ ')+Math.abs(ch).toFixed(1)+'%';
+        tr='<span style="color:'+((last>=first)?'var(--green)':'var(--red)')+';font-weight:900">'+tr+'</span>'; }
+      return '<tr><td style="font-weight:800">'+r[0]+'</td>'+
+        vals.map(v=>'<td style="text-align:end;font-variant-numeric:tabular-nums'+(v<0?';color:var(--red)':'')+'">'+
+          (r[0].indexOf('عدد')===0?(v||0).toLocaleString('en-US'):kd(v,0))+'</td>').join('')+
+        '<td>'+tr+'</td></tr>';}).join('')+'</tbody>';
+
+  const mr=[['هامش مجمل الربح',x=>x.R.margins.gross],['هامش EBITDA',x=>x.R.margins.ebitda],
+            ['هامش الربح الصافي',x=>x.R.margins.net],['تكلفة الطلب',x=>x.R.unit.costPerOrder],
+            ['إيراد الطلب',x=>x.R.unit.revPerOrder],['تغطية القسط DSCR',x=>x.R.dscr]];
+  document.getElementById('marginTable').innerHTML=
+    '<thead><tr><th>المؤشر</th>'+D.map(x=>'<th>'+monthAr(x.m.month)+'</th>').join('')+'</tr></thead><tbody>'+
+    mr.map(r=>'<tr><td style="font-weight:800">'+r[0]+'</td>'+
+      D.map(x=>{const v=r[1](x);
+        const isPct=r[0].indexOf('هامش')===0;
+        const txt=(v===null||v===undefined||isNaN(v))?'—':(isPct?v.toFixed(1)+'%':(r[0].indexOf('DSCR')>=0?v.toFixed(2)+'×':kd(v)));
+        const bad=(isPct&&v<0)||(r[0].indexOf('DSCR')>=0&&v!==null&&v<1);
+        return '<td style="text-align:end;font-weight:800'+(bad?';color:var(--red)':'')+'">'+txt+'</td>';}).join('')+
+      '</tr>').join('')+'</tbody>';
+}
+function exportTrend(){
+  const D=trendData();
+  if(!D.length){ toast('لا توجد بيانات',true); return; }
+  download('monthly_comparison.csv',toCSV(D.map(x=>({
+    'الشهر':x.m.month,'الحالة':x.m.status||'draft','الإيرادات':x.R.revenue.toFixed(3),
+    'التكاليف المباشرة':x.R.cogs.toFixed(3),'مجمل الربح':x.R.grossProfit.toFixed(3),
+    'المصروفات الإدارية':x.R.opex.toFixed(3),'EBITDA':x.R.ebitda.toFixed(3),
+    'الإهلاك':x.R.dep.toFixed(3),'EBIT':x.R.ebit.toFixed(3),'الفوائد':x.R.interest.toFixed(3),
+    'صافي الربح':x.R.net.toFixed(3),'سداد الأصل':x.R.principal.toFixed(3),
+    'التدفق النقدي الحر':x.R.freeCash.toFixed(3),'الطلبات':x.R.orders,'السائقون':x.R.drivers,
+    'هامش EBITDA %':x.R.margins.ebitda===null?'':x.R.margins.ebitda.toFixed(2),
+    'هامش صافي %':x.R.margins.net===null?'':x.R.margins.net.toFixed(2)}))));
+  toast('✅ تم التصدير');
+}
+
+/* ═══════════ GLOSSARY ═══════════ */
+const GLOSS=[
+ ['الإيرادات','Revenue','كل ما تحصّله الشركة من الشركاء مقابل التوصيل، قبل خصم أي تكلفة.',
+  'مثال: 5,875 طلب × السعر حسب فاتورة طلبات الشهرية'],
+ ['التكاليف المباشرة','Direct Costs / COGS','التكاليف التي ما كانت لتوجد لو لم تنفّذ الطلبات: رواتب السائقين، الوقود، الصيانة، الإقامات، التأمين.',
+  'لو توقفت الطلبات، تختفي هذه التكاليف أو تنخفض بشدة.'],
+ ['مجمل الربح','Gross Profit','الإيراد ناقص التكاليف المباشرة. يجيب على سؤال: هل التسعيرة نفسها مربحة قبل مصاريف الإدارة؟',
+  'مجمل ربح ضعيف = مشكلة في السعر لكل طلب أو في كفاءة السائقين.'],
+ ['المصروفات الإدارية والعمومية','Operating Expenses / SG&A','مصاريف تشغيل الشركة نفسها: الإيجار، الرواتب الإدارية، الاتصالات، الرسوم الحكومية، المخالفات.',
+  'هذه تُدفع سواء نفّذت 100 طلب أو 10,000 طلب — لذلك تسمى تكاليف ثابتة.'],
+ ['EBITDA','Earnings Before Interest, Taxes, Depreciation & Amortization',
+  'الأرباح قبل الفوائد والضرائب والإهلاك. أقرب مقياس للنقد الذي يولّده التشغيل نفسه، لأنه يستبعد قرارات التمويل (الفوائد) والبنود الدفترية (الإهلاك).',
+  'يستخدمه البنك والمستثمر لقياس: هل يستطيع هذا العمل سداد أقساطه؟'],
+ ['الإهلاك','Depreciation','انخفاض قيمة الأصول (السيارات، المعدات) مع الاستخدام والزمن. مصروف حقيقي في قائمة الدخل لكنه لا يخرج نقداً من الصندوق.',
+  'سيارة بـ4,000 د.ك تُستخدم 5 سنوات وتُباع بـ600: الإهلاك = (4,000−600) ÷ 60 شهراً = 57 د.ك شهرياً.'],
+ ['EBIT / الربح التشغيلي','Operating Profit','الربح بعد خصم الإهلاك وقبل خصم الفوائد. يقيس ربحية التشغيل مع احتساب استهلاك الأصول.',
+  'EBIT = EBITDA − الإهلاك'],
+ ['الفوائد','Interest Expense','الجزء من القسط الذي يذهب للجهة الممولة كتكلفة اقتراض. هذا وحده يُعتبر مصروفاً.',
+  'قسط 3,061 د.ك قد ينقسم إلى: 706 فائدة (مصروف) + 2,355 سداد أصل (ليس مصروفاً).'],
+ ['سداد أصل القرض','Principal Repayment','الجزء من القسط الذي يخفّض الدين. لا يظهر في قائمة الدخل لأنه ليس مصروفاً — لكنه يخرج من الصندوق فعلياً.',
+  'هذا سبب أن شركة «رابحة» على الورق قد تعاني نقص سيولة.'],
+ ['صافي الربح','Net Profit','ما تبقّى فعلياً للشركة بعد كل شيء: التكاليف والمصروفات والإهلاك والفوائد والزكاة.',
+  'صافي الربح = EBIT − الفوائد − الزكاة/الضريبة'],
+ ['التدفق النقدي الحر','Free Cash Flow','النقد المتبقي فعلياً بعد سداد الفوائد وأصل القرض. أهم رقم لصاحب الشركة.',
+  'التدفق الحر = EBITDA − الفوائد − سداد الأصل. لو كان سالباً، أنت تستنزف رصيدك كل شهر.'],
+ ['DSCR — تغطية خدمة الدين','Debt Service Coverage Ratio','هل أرباحك التشغيلية تكفي لسداد أقساطك؟ = EBITDA ÷ إجمالي الأقساط.',
+  'أكبر من 1.25 = مريح · بين 1 و1.25 = ضيق · أقل من 1 = الأرباح لا تكفي القسط.'],
+ ['هامش المساهمة','Contribution Margin','ما يتبقى من إيراد الطلب الواحد بعد خصم تكاليفه المتغيرة (الوقود والصيانة) — وهو ما يساهم في تغطية التكاليف الثابتة.',
+  'لو هامش المساهمة 1.35 د.ك للطلب وتكاليفك الثابتة 12,000 د.ك، تحتاج 8,889 طلباً للتعادل.'],
+ ['نقطة التعادل','Break-even Point','عدد الطلبات الذي تتساوى عنده الإيرادات مع كل التكاليف — لا ربح ولا خسارة.',
+  'تحتها = خسارة · فوقها = ربح. كل طلب إضافي فوقها يضيف هامش المساهمة كاملاً للربح.'],
+ ['الزكاة / الضريبة','Zakat / Tax','الاستقطاع الحكومي أو الشرعي من الأرباح. في الكويت لا ضريبة دخل على الشركات المملوكة لكويتيين، لكن قد تُطبَّق الزكاة أو ضريبة دعم العمالة حسب الشكل القانوني.',
+  'راجع محاسبك القانوني لتحديد ما ينطبق على شركتك.'],
+ ['المسودة والإقفال','Draft / Closed','الشهر «مسودة» يعني الأرقام قابلة للتعديل. «مُقفل» يعني اعتُمدت نهائياً ولا يجب تعديلها.',
+  'أقفل الشهر فقط بعد مراجعة المحاسب — الأشهر المقفلة هي المعتمدة للمقارنة والبنوك.'],
+];
+function renderGloss(){
+  document.getElementById('glossBody').innerHTML=GLOSS.map(g=>
+    '<div class="gloss"><h4>'+g[0]+'</h4><div class="en">'+g[1]+'</div><p>'+g[2]+'</p>'+
+    '<div class="ex">💡 '+g[3]+'</div></div>').join('');
+}
+
+/* ═══════════ INIT ═══════════ */
+window.addEventListener('DOMContentLoaded',async()=>{
+  sb=supabase.createClient(SUPA_URL,SUPA_KEY);
+  await loadAll();
+  ['finance_months','finance_loans','finance_assets'].forEach(tb=>{
+    try{ sb.channel('fin_'+tb).on('postgres_changes',{event:'*',schema:'public',table:tb},()=>{
+      clearTimeout(window._rt); window._rt=setTimeout(loadAll,700); }).subscribe(); }catch(e){}
+  });
+});
+</script>
+</body>
+</html>
