@@ -1,7 +1,8 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-<script src="sb-auth-fetch.js"></script>
+<script src="sb-auth-fetch.js?v=2"></script>
+<script src="ark_vault.js?v=1"></script>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
 <!-- ARK كتطبيق (يتثبّت على الكمبيوتر والموبايل) -->
@@ -2852,6 +2853,8 @@ const SK_P = 'sl_par2';
 // ==========================================
 // STATE — يتحمل من localStorage أو الداتا الافتراضية
 // ==========================================
+/* تاريخ اليوم بتوقيت الجهاز. toISOString بترجّع امبارح لأي ساعة قبل 3 الفجر، وبتزحلق أول الشهر يوم */
+function _ymdL(d){ return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); }
 function loadLS(key, fallback) {
   try {
     const v = localStorage.getItem(key);
@@ -3376,7 +3379,8 @@ async function reconcileDrivers(){
 /* ══════════════ 7. الصلاحيات ══════════════ */
 
 let ARK_USER = null;
-let ARK_ROLE = localStorage.getItem('ark_role') || 'admin';   // احتياطي حتى يُفعّل الدخول
+let ARK_ROLE = 'supervisor';   // أقل صلاحية لحد ما السيرفر يأكّد الدور (كانت بترجع admin)
+window.addEventListener('ark-auth-ready', function(e){ ARK_ROLE = (e.detail && e.detail.role) || 'supervisor'; });
 
 /** مصفوفة الصلاحيات — ما يستطيع كل دور فعله */
 const ROLE_PERMS = {
@@ -4381,7 +4385,7 @@ function openSalaryModal() {
   ySel.innerHTML = [yr-1,yr,yr+1].map(y => `<option value="${y}" ${y===yr?'selected':''}>${y}</option>`).join('');
 
   // set today as default ded date
-  document.getElementById('ded-date').value = now.toISOString().split('T')[0];
+  document.getElementById('ded-date').value = _ymdL(now);
   document.getElementById('ded-reason').value = '';
   const dedDays = document.getElementById('ded-days');
   if(dedDays) dedDays.value = '0.5';
@@ -6433,7 +6437,7 @@ async function renderClockin() {
   await fetchClockinRecords();
 
   const today = new Date();
-  const todayStr = today.toISOString().split('T')[0];
+  const todayStr = _ymdL(today);
   const timeStr = today.toLocaleTimeString('ar-KW', {hour:'2-digit', minute:'2-digit', second:'2-digit'});
 
   // Get latest status per driver
@@ -7149,8 +7153,9 @@ async function openDriverReportModal(){
 async function refreshDriverReport(){
   const month = parseInt(document.getElementById('drep-month').value, 10);
   const year = parseInt(document.getElementById('drep-year').value, 10);
-  const from = new Date(year, month, 1).toISOString().split('T')[0];
-  const to = new Date(year, month+1, 0).toISOString().split('T')[0];
+  const _mm = String(month+1).padStart(2,'0');   // toISOString كانت بترجّع اليوم اللي قبله بتوقيت الكويت
+  const from = year+'-'+_mm+'-01';
+  const to = year+'-'+_mm+'-'+String(new Date(year, month+1, 0).getDate()).padStart(2,'0');
 
   // Fetch daily reports
   let dailyRows = [];
@@ -7163,7 +7168,7 @@ async function refreshDriverReport(){
   // Fetch clockin records
   let clockinRows = [];
   try {
-    const url = SUPA_URL+'/rest/v1/clockin?date=gte.'+from+'&date=lte.'+to+'&limit=10000';
+    const url = SUPA_URL+'/rest/v1/clockin?action=eq.clock_in&created_at=gte.'+from+'T00:00:00%2B03:00&created_at=lte.'+to+'T23:59:59%2B03:00&order=created_at.asc&limit=10000';
     const r = await fetch(url, {headers:{apikey:SUPA_KEY, Authorization:'Bearer '+SUPA_KEY}});
     if(r.ok) clockinRows = await r.json();
   } catch(e){ console.warn(e); }
@@ -7178,7 +7183,7 @@ async function refreshDriverReport(){
     const hours = dailies.reduce((s,r)=>s+(parseFloat(r.duty_hours)||0), 0);
     const fuel = dailies.reduce((s,r)=>s+(parseFloat(r.fuel_amount)||0), 0);
 
-    const presentDays = clockinRows.filter(c => c.driver_id === d.id && c.in_time).length;
+    const presentDays = new Set(clockinRows.filter(c => c.driver_id === d.id).map(c => new Date(new Date(c.created_at).getTime()+3*3600e3).toISOString().slice(0,10))).size;   // يوم واحد مهما كان عدد مرات الدخول
     // Calculate expected days in month vs present
     // أيام العمل المتوقّعة = أيام التوظيف الفعلية داخل الشهر (تحترم تاريخ بدء العمل)
     const totalDays = employedDaysInMonth(d, month+1, year);
@@ -7984,7 +7989,7 @@ let CLOCKIN_RECORDS = [];
 let clockinLoading = false;
 
 async function fetchClockinRecords() {
-  const today = new Date().toISOString().split('T')[0];
+  const today = _ymdL(new Date());
   const url = SUPA_URL + '/rest/v1/clockin'
     + '?created_at=gte.' + today + 'T00:00:00'
     + '&order=created_at.desc&limit=200';
@@ -9391,7 +9396,7 @@ function exportPLWorkbook(){
   A.push(['شركة ريفال لتوصيل الطلبات الاستهلاكية — Reval for Consuming Orders Delivery']);
   A.push(['قائمة الأرباح والخسائر — Profit & Loss Statement']);
   A.push(['العملة: دينار كويتي (KWD) · أساس الاستحقاق — Accrual basis']);
-  A.push(['تاريخ الإصدار / Issued: ' + new Date().toISOString().slice(0,10)]);
+  A.push(['تاريخ الإصدار / Issued: ' + _ymdL(new Date())]);
   A.push([]);
   A.push(['البند / Item', ...hdr, 'الإجمالي / Total']);
 
@@ -9569,7 +9574,7 @@ const PL_ME = ['January','February','March','April','May','June','July','August'
 function plSectionHTML(P){
   const n  = v => (v||0).toLocaleString('en-US',{minimumFractionDigits:3,maximumFractionDigits:3});
   const pc = v => (v*100).toFixed(1) + '%';
-  const dt = new Date().toISOString().slice(0,10);
+  const dt = _ymdL(new Date());
 
   const row = (ar,en,val,cls,pct,tip) => {
     const neg = (val < 0);
@@ -9641,7 +9646,7 @@ function plReportHTML(Ps, activeYm){
   const opts = Ps.map(p => '<option value="'+p.ym+'"'+(p.ym===activeYm?' selected':'')+'>'
              + PL_MA[p.m-1]+' '+p.y+' — '+PL_ME[p.m-1]+' '+p.y+'</option>').join('');
   const secs = Ps.map(p => plSectionHTML(p)).join('');
-  const dt = new Date().toISOString().slice(0,10);
+  const dt = _ymdL(new Date());
   return '<!DOCTYPE html><html dir="rtl" lang="ar"><head><meta charset="utf-8">'
 + '<title>قائمة الأرباح والخسائر — شركة ريفال</title>'
 + '<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;700;900&display=swap" rel="stylesheet">'
@@ -10540,7 +10545,7 @@ async function approveApp(id){
     device: '',
     nationality: app.nationality || '',
     age: app.age || 0,
-    startDate: new Date().toISOString().split('T')[0],
+    startDate: _ymdL(new Date()),
     civil: app.civil_id || '',
     license: app.license_expiry || '',
     partner: '',
@@ -11897,7 +11902,7 @@ function _drepDateRangePreset(kind){
   }
   else if(kind==='month'){ from = new Date(t.getFullYear(), t.getMonth(), 1); to = new Date(t.getFullYear(), t.getMonth()+1, 0); }
   else if(kind==='lastmonth'){ from = new Date(t.getFullYear(), t.getMonth()-1, 1); to = new Date(t.getFullYear(), t.getMonth(), 0); }
-  return {from: from.toISOString().split('T')[0], to: to.toISOString().split('T')[0]};
+  return {from: _ymdL(from), to: _ymdL(to)};
 }
 
 async function fetchDailyReports(){
@@ -12562,7 +12567,7 @@ async function renderOrdersAdmin(){
   const el = document.getElementById('orders-content');
   if(!el) return;
 
-  const today = new Date().toISOString().split('T')[0];
+  const today = _ymdL(new Date());
   const ordersToday = ORDERS_ALL.filter(o=>(o.created_at||'').startsWith(today));
   const pending = ORDERS_ALL.filter(o=>o.status==='pending').length;
   const active  = ORDERS_ALL.filter(o=>['assigned','picked_up'].includes(o.status)).length;
@@ -18871,7 +18876,7 @@ function hcaExportExcel(){
   mk(s1,'دفتر العمليات',[{wch:24},{wch:11},{wch:16},{wch:11},{wch:12},{wch:17},{wch:15},{wch:17},{wch:24},{wch:16},{wch:26},{wch:26}]);
   mk(s2,'أرصدة المستلمين',[{wch:18},{wch:11},{wch:12},{wch:14},{wch:14},{wch:14},{wch:14}]);
   mk(s3,'التوريدات',[{wch:24},{wch:18},{wch:12},{wch:12},{wch:17},{wch:16},{wch:20},{wch:17},{wch:26}]);
-  XLSX.writeFile(wb, 'Reval_HomiCash_' + new Date().toISOString().slice(0,10) + '.xlsx');
+  XLSX.writeFile(wb, 'Reval_HomiCash_' + _ymdL(new Date()) + '.xlsx');
   toast('صُدّر دفتر كاش هومي','s');
 }
 
@@ -21028,7 +21033,7 @@ L.anomalies = function(ym){
   /* مبالغ كبيرة بلا ملاحظة */
   monthExp.filter(e => num(e.amount) >= 250 && !String(e.note||'').trim()).forEach(e => out.push({sev:'info', type:'note', title:'مصروف كبير بلا وصف', body:fmt(e.amount) + ' د.ك · ' + ((EXP_CATS[e.category]||{}).name||e.category) + ' · ' + e.date, ids:[e.id]}));
   /* تواريخ مستقبلية */
-  const today = new Date().toISOString().slice(0,10);
+  const today = _ymdL(new Date());
   INCOMES.concat(EXPENSES).filter(x => ymOf(x.date) === ym && String(x.date) > today).forEach(x => out.push({sev:'warn', type:'future', title:'قيد بتاريخ مستقبلي', body:fmt(x.amount) + ' د.ك بتاريخ ' + x.date, ids:[x.id]}));
   /* المعزول */
   const q = LS.get('sl_acc_quarantine', []);
@@ -21942,7 +21947,7 @@ L.jeBal = function(){
 };
 L.openJE = function(preset){
   const m = jeModal();
-  document.getElementById('lgje-date').value = (preset && preset.date) || new Date().toISOString().slice(0,10);
+  document.getElementById('lgje-date').value = (preset && preset.date) || _ymdL(new Date());
   document.getElementById('lgje-memo').value = (preset && preset.memo) || '';
   document.getElementById('lgje-lines').innerHTML = '';
   ((preset && preset.lines) || [{acct:'1100'}, {acct:'3100'}]).forEach(l => L.jeAdd(l.acct, l.dr, l.cr));
@@ -21957,7 +21962,7 @@ L.jeSave = function(){
 L.fundShortfall = function(){
   const sel = L.selYm(); const cash = L.balanceSheet(sel).cash;
   if(cash >= 0){ toast('النقدية مش بالسالب','s'); return; }
-  L.openJE({date:ymEnd(sel) > new Date().toISOString().slice(0,10) ? new Date().toISOString().slice(0,10) : ymEnd(sel), memo:'تمويل من الشركاء لتغطية عجز النقدية حتى ' + ymLbl(sel),
+  L.openJE({date:ymEnd(sel) > _ymdL(new Date()) ? _ymdL(new Date()) : ymEnd(sel), memo:'تمويل من الشركاء لتغطية عجز النقدية حتى ' + ymLbl(sel),
     lines:[{acct:'1100', dr:r3(-cash)}, {acct:'3100', cr:r3(-cash)}]});
 };
 
@@ -22103,7 +22108,7 @@ L.printPack = function(){
   const period = ymLbl(a) + ' — ' + ymLbl(b), periodEn = ymLbl(a, true) + ' — ' + ymLbl(b, true);
   const T = L.incomeStatement(a, b), B = L.balanceSheet(b), CF = L.cashFlow(a, b), H = L.health(b);
   let h = '<div class="pg"><div class="cover"><div><div class="k">REVAL FOR CONSUMING ORDERS DELIVERY · KUWAIT</div></div><div><div class="k">FINANCIAL STATEMENTS PACK</div><h1>حزمة القوائم المالية<br><span style="font-size:22px;opacity:.9">Financial Statements</span></h1><div style="font-size:15px;margin-top:10px">' + period + '<br><span style="opacity:.8">' + periodEn + '</span></div></div>' +
-    '<div class="k">بالدينار الكويتي · Kuwaiti Dinar · أُعدّت ' + new Date().toISOString().slice(0,10) + '<br>إدارة غير مدققة · Unaudited management accounts</div></div></div>';
+    '<div class="k">بالدينار الكويتي · Kuwaiti Dinar · أُعدّت ' + _ymdL(new Date()) + '<br>إدارة غير مدققة · Unaudited management accounts</div></div></div>';
   h += '<div class="pg">' + header('الملخص التنفيذي', 'Executive summary', period) +
     '<div class="kgrid"><div class="kc"><span>الإيرادات · Revenue</span><b>' + fmt(T.R) + '</b></div><div class="kc"><span>مجمل الربح · Gross profit</span><b>' + fmt(T.GP) + '</b><span>' + pct(T.gm) + '</span></div><div class="kc"><span>EBITDA</span><b>' + fmt(T.EBITDA) + '</b><span>' + pct(T.em) + '</span></div><div class="kc"><span>صافي الربح · Net</span><b class="' + (T.NET < 0 ? 'neg' : '') + '">' + fmt(T.NET) + '</b><span>' + pct(T.nm) + '</span></div>' +
     '<div class="kc"><span>إجمالي الأصول · Assets</span><b>' + fmt(B.assets) + '</b></div><div class="kc"><span>رصيد القرض · Loan</span><b>' + fmt(B.loan) + '</b></div><div class="kc"><span>حقوق الملكية · Equity</span><b class="' + (B.equity < 0 ? 'neg' : '') + '">' + fmt(B.equity) + '</b></div><div class="kc"><span>النقد التشغيلي · Operating CF</span><b class="' + (CF.cfo < 0 ? 'neg' : '') + '">' + fmt(CF.cfo) + '</b></div></div>' +
@@ -22150,7 +22155,7 @@ L.exportXlsx = function(){
   const add = (name, aoa, widths) => { const ws = XLSX.utils.aoa_to_sheet(aoa); ws['!views'] = [{RTL:true}]; if(widths) ws['!cols'] = widths.map(w => ({wch:w})); XLSX.utils.book_append_sheet(wb, ws, name.slice(0,31)); };
   const R = v => r3(v);
   const T = L.incomeStatement(a, b), B = L.balanceSheet(b), CF = L.cashFlow(a, b);
-  add('الملخص', [['شركة ريفال لتوصيل الطلبات الاستهلاكية — Reval'], ['الفترة', ymLbl(a) + ' — ' + ymLbl(b)], ['تاريخ الإعداد', new Date().toISOString().slice(0,10)], [],
+  add('الملخص', [['شركة ريفال لتوصيل الطلبات الاستهلاكية — Reval'], ['الفترة', ymLbl(a) + ' — ' + ymLbl(b)], ['تاريخ الإعداد', _ymdL(new Date())], [],
     ['المؤشر', 'القيمة (د.ك)'], ['الإيرادات', R(T.R)], ['تكلفة الخدمة', R(T.COR)], ['مجمل الربح', R(T.GP)], ['هامش مجمل الربح', +(T.gm*100).toFixed(2) + '%'], ['المصروفات التشغيلية', R(T.OPX)], ['EBITDA', R(T.EBITDA)], ['الإهلاك', R(T.DEP)], ['تكلفة التمويل', R(T.FINC)], ['صافي الربح', R(T.NET)], ['هامش صافي الربح', +(T.nm*100).toFixed(2) + '%'], [],
     ['إجمالي الأصول ' + ymEnd(b), R(B.assets)], ['النقدية', R(B.cash)], ['رصيد القرض', R(B.loan)], ['حقوق الملكية', R(B.equity)], ['النقد التشغيلي للفترة', R(CF.cfo)]], [34, 20]);
   /* قائمة الدخل */
@@ -22573,7 +22578,7 @@ function orbit(parts, total){
   return h + '</div>';
 }
 M.heroData = function(){
-  const now = new Date(), today = typeof fmtDate === 'function' ? fmtDate(now) : now.toISOString().slice(0,10);
+  const now = new Date(), today = typeof fmtDate === 'function' ? fmtDate(now) : _ymdL(now);
   const m = now.getMonth() + 1, y = now.getFullYear();
   let active = [];
   try{ active = (typeof driversInMonth === 'function' ? driversInMonth(m, y) : DRV).filter(d => !(typeof isAdminStaff === 'function' && isAdminStaff(d))); }catch(e){ active = []; }
@@ -24054,7 +24059,7 @@ window.oilAddForm = function(){
   d.innerHTML='<div style="background:var(--s1);border:1px solid var(--br);border-radius:14px;padding:18px;width:min(420px,92vw);direction:rtl">'
     +'<div style="font-weight:900;margin-bottom:12px">🛢️ تسجيل تغيير زيت</div>'
     +'<label style="font-size:12px;font-weight:800">العربية</label><select id="oaCar" style="'+I+'">'+cars+'</select>'
-    +'<label style="font-size:12px;font-weight:800">التاريخ</label><input id="oaDate" type="date" value="'+new Date().toISOString().slice(0,10)+'" style="'+I+'">'
+    +'<label style="font-size:12px;font-weight:800">التاريخ</label><input id="oaDate" type="date" value="'+_ymdL(new Date())+'" style="'+I+'">'
     +'<label style="font-size:12px;font-weight:800">قراءة العداد (كم)</label><input id="oaOdo" type="number" style="'+I+'">'
     +'<label style="font-size:12px;font-weight:800"><input id="oaF" type="checkbox" checked> اتغيّر الفلتر</label>'
     +'<div style="display:flex;gap:8px;margin-top:14px"><button class="btn" style="flex:2" onclick="oilAddSave()">حفظ</button><button class="btn btn-c" style="flex:1" onclick="document.getElementById(\'oilAddDlg\').remove()">إلغاء</button></div></div>';
