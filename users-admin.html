@@ -177,10 +177,10 @@ let EMAILS = {};
 async function staffFn(payload){
   const { data: { session } } = await sb.auth.getSession();
   if (!session) throw new Error('الجلسة انتهت — سجّل دخولك تاني');
-  const r = await fetch(SUPA_URL + '/functions/v1/staff-accounts', {
+  const r = await fetch(SUPA_URL + '/functions/v1/fly-accounts', {
     method: 'POST',
     headers: { 'Content-Type':'application/json', apikey: SUPA_KEY, Authorization: 'Bearer ' + session.access_token },
-    body: JSON.stringify(payload)
+    body: JSON.stringify(Object.assign({kind:'staff'}, payload))
   });
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error(j.error || j.message || ('HTTP ' + r.status));
